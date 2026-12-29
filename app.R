@@ -130,8 +130,7 @@ strata_coverage_note <- function(ct, ep = NULL) {
   v <- vapply(co, stratifier_for, character(1),
               endpoint = if (!is.null(ep) && nzchar(ep)) ep else NULL)
   if (!length(v) || all(is.na(v)) || !anyNA(v)) return(NULL)
-  sprintf(paste0("Only %d of the %d pooled %s cohorts carry it; the rest are fitted ",
-                 "unstratified, and the pooled result discloses the mix."),
+  sprintf(paste0("Available in %d of the %d %s cohorts; the others are not stratified."),
           sum(!is.na(v)), length(v), cancer_label_of(ct))
 }
 
@@ -145,7 +144,7 @@ mq_strata_note <- function() {
   # "<VAR> in <Tissue>", not "<Tissue> (<VAR>)": several cancer_label_of() values already
   # END in a parenthetical (e.g. "Lower-grade glioma (LGG)"), so the obvious phrasing renders
   # as "Lower-grade glioma (LGG) (IDH)".
-  sprintf("%s; ignored by tissues with no stratifier.",
+  sprintf("%s; no effect in the others.",
           paste(vapply(hits, function(ct)
                   sprintf("%s in %s", paste(toupper(strata_vars_of(ct)), collapse = "/"),
                           cancer_label_of(ct)),
@@ -217,6 +216,11 @@ SCAN_HIDE <- c("immune_mediation", "cna_mediation_os", "cna_mediation_dfs", "coh
   out
 }
 SCANS_BY_CT <- setNames(lapply(CANCER_TYPES, .load_scans), CANCER_TYPES)
+# Per-cohort rows behind the copy-number line. Breast only, like the summaries, and kept out
+# of the scan browser by SCAN_HIDE, so they are read here instead of through .load_scans().
+CNA_BY_COHORT <- lapply(c(cna_mediation_os = "cna_mediation_os",
+                          cna_mediation_dfs = "cna_mediation_dfs"),
+                        function(f) .read_scan("breast", f))
 
 scan_choices_of <- function(ct) {
   nm <- names(SCANS_BY_CT[[ct]])
@@ -261,58 +265,71 @@ FEATURES_BY_CT <- setNames(lapply(CANCER_TYPES, function(ct)
 # author could not tell which lines belonged to the forest, the tumour/normal panel or the KM
 # curves. One heading per figure, each placed with that figure's text under it. `[[` so an
 # unknown key is an error, not a heading that silently says nothing.
+# Since step 379 the other tabs use the same headings, because a figure's help is the "?" beside
+# its heading: `help` names the FIGURE_HELP entry (R/plots.R), NULL for a figure without one.
 SQ_SECTION_HEAD <- c(forest = "Forest plot", tn = "Tumour vs matched adjacent normal",
-                     km = "Kaplan-Meier curves", hr = "Results table")
-.sq_head <- function(which) tags$h4(SQ_SECTION_HEAD[[which]], class = "sq-section-head")
+                     km = "Kaplan-Meier curves", hr = "Results table",
+                     forests = "Forest plots", rppa = "Results by antibody")
+.sq_head <- function(which, help = NULL) {
+  h <- SQ_SECTION_HEAD[[which]]
+  if (is.null(help)) tags$h4(h, class = "sq-section-head") else HTML(figure_help_html(help, h))
+}
 
 # The pooled reading line's class by reading_tone() (R/plots.R), one map for both query tabs
 # (step 327): an association is set apart, "No clear association" is plain body text.
 READING_CLASS <- c(assoc = "note-key", info = "note-body")
 
-# The regulon drawer (0.1.11, item 4): regulon_of() and regulon_sentences() in R/registry.R
-# hold the data and every sentence; this only lays them out. A <details> element, closed by
-# default: it holds no plotOutput, so the hidden-output problem of step 50 does not apply.
-.regulon_table <- function(d, first) {
+# The regulon section (0.1.11, item 4; laid out anew in step 379): regulon_of() and
+# regulon_sentences() in R/registry.R hold the data and every sentence; this only lays them out.
+# Three equal columns: the TF's activated targets, its repressed targets and, after a rule, the
+# TFs that target it. One bar per row is the CSV's `score`, relative to the strongest of the
+# three columns, instead of the Mode and Weight columns (Mode is near 1 or -1 almost everywhere).
+.regulon_table <- function(d, name, max_score) {
   if (!nrow(d)) return(NULL)
-  tags$table(class = "regulon-table",
-    tags$thead(tags$tr(tags$th(first), tags$th("Mode", class = "num"), tags$th("Weight", class = "num"))),
-    tags$tbody(lapply(seq_len(nrow(d)), function(i)
-      tags$tr(tags$td(d[[1]][i]), tags$td(sprintf("%.2f", d$tfmode[i]), class = "num"),
-              tags$td(sprintf("%.2f", d$likelihood[i]), class = "num")))))
+  tags$table(class = "regulon-table", tags$tbody(lapply(seq_len(nrow(d)), function(i) {
+    rep <- d$tfmode[i] < 0
+    tags$tr(
+      # The third column mixes both directions, so there the repressing TFs say so in words.
+      tags$td(d[[name]][i], if (rep && name == "tf") tags$small("represses")),
+      tags$td(class = "regulon-bar", tags$div(tags$span(
+        class = if (rep) "regulon-rep" else "regulon-act",
+        style = sprintf("width: %.0f%%;", 100 * d$score[i] / max_score)))),
+      tags$td(sprintf("%.2f", d$score[i]), class = "num"))
+  })))
 }
-# `download` is the drawer's CSV button, made by the caller's renderUI behind its tab's run
-# counter, as tests/test_export_bar.R requires of every export button.
+.regulon_cols <- function(net, heads, counts) {
+  mx  <- max(net$top_act$score, net$top_rep$score, net$regulators$score)
+  col <- function(k, d, name) div(class = paste0("regulon-col regulon-col-", k),
+    tags$h5(heads[[k]]), tags$p(class = "note note-muted", counts[[k]]), .regulon_table(d, name, mx))
+  div(class = "regulon-cols", col("act", net$top_act, "target"), col("rep", net$top_rep, "target"),
+      col("reg", net$regulators, "tf"))
+}
+# `download` is the section's CSV button, made by the caller's renderUI behind its tab's run
+# counter, as tests/test_export_bar.R requires of every export button. `id` makes the network
+# switch's ids unique on the page: breast can be open on both query tabs. The switch is
+# Bootstrap's own tabs, so no server round trip. `fold` is the Multiple query's form: seven
+# panels, so each section is closed until asked for; on the Single query it is open.
 REGULON_DL_LABEL <- "Download all targets (CSV)"
-# One layout on both query tabs (step 326 on the Single query, step 329 on the Multiple query):
-# the title is a section heading like the page's others, and the drawer under it opens like
-# their "How to read this".
-REGULON_SHOW_LABEL <- "Show its targets and regulators"
-regulon_drawer_ui <- function(rg, download) {
+regulon_section_ui <- function(rg, download, id, fold = FALSE) {
   s <- regulon_sentences(rg)
-  tagList(tags$h4(s$title, class = "sq-section-head"), .regulon_details(rg, s, download))
-}
-.regulon_details <- function(rg, s, download) {
-  tags$details(class = "regulon-drawer regulon-under-head",
-    tags$summary(REGULON_SHOW_LABEL),
-    # "How to read this" (FIGURE_HELP$regulon, step 327): inside the drawer, first under its
-    # summary, on both tabs (step 328, the author: the section starts with the drawer).
-    HTML(figure_help_html("regulon")),
-    if (!is.null(s$integrated)) tags$p(class = "note note-body", s$integrated),
-    lapply(names(rg$networks), function(d) {
-      net <- rg$networks[[d]]; ss <- s$networks[[d]]
-      div(class = "regulon-net",
-          tags$p(tags$b(ss$summary)),
-          div(class = "regulon-cols",
-              div(tags$h5("Strongest inferred activated targets"),
-                  .regulon_table(net$top_act[, c("target", "tfmode", "likelihood")], "Target")),
-              div(tags$h5("Strongest inferred repressed targets"),
-                  .regulon_table(net$top_rep[, c("target", "tfmode", "likelihood")], "Target"))),
-          tags$p(class = "note note-body", ss$regulators),
-          .regulon_table(net$regulators[, c("tf", "tfmode", "likelihood")], "TF"))
-    }),
-    lapply(s$absent, function(a) tags$p(class = "note note-muted", a)),
-    tags$p(class = "note note-muted", s$note),
-    download)
+  nets <- names(rg$networks)
+  pane <- function(d) paste(id, "regulon", d, sep = "_")
+  body <- div(class = "regulon",
+    div(class = "regulon-switch", tags$span("Network:"),
+        if (length(nets) == 1L) tags$b(NETWORK_LABEL[[nets]]) else
+          tags$ul(class = "nav nav-pills", lapply(seq_along(nets), function(i)
+            tags$li(class = if (i == 1L) "active",
+                    tags$a(href = paste0("#", pane(nets[i])), `data-toggle` = "tab",
+                           NETWORK_LABEL[[nets[i]]])))),
+        tags$span(class = "note note-muted", paste(c(s$integrated, s$absent), collapse = " "))),
+    div(class = "tab-content", lapply(seq_along(nets), function(i)
+      div(class = paste("tab-pane", if (i == 1L) "active"), id = pane(nets[i]),
+          .regulon_cols(rg$networks[[nets[i]]], s$heads, s$networks[[nets[i]]])))),
+    div(class = "regulon-foot",
+        tags$p(class = "note note-muted", if (fold) HTML(info_note_html(s$note, REGULON_INFO)) else s$note),
+        download))
+  if (fold) tags$details(class = "fig-help regulon-fold", tags$summary(s$title), body)
+  else tagList(HTML(figure_help_html("regulon", s$title)), body)
 }
 
 ENDPOINT_SELECTIZE <- list(render = I(
@@ -360,7 +377,9 @@ kinds_of <- function(ct) {
 # Single query: it is the same control with the same misleading label, and explaining it on
 # one tab only is worse than not explaining it -- a reader who saw it once will read its
 # absence on the next tab as "this one is different".
-KIND_CHOICE_LABEL <- c(viper = "TF activity inferred from VIPER", expr = "mRNA expression",
+# The label is short since step 380 (the author); the hover names VIPER, and so do the figure
+# titles (KIND_LABEL in R/plots.R), because a downloaded figure travels without this page.
+KIND_CHOICE_LABEL <- c(viper = "TF activity", expr = "mRNA expression",
                        immune = "Immune cell score", cna = "Copy number (CNA)")
 
 # ---- Multiple query: the cross-tissue vocabulary ----------------------------------
@@ -442,7 +461,7 @@ TAB_SINGLE <- "Single query"
 TAB_MULTI  <- "Multiple query"
 TAB_MGENE  <- "Multiple genes"
 # Its own tab, deliberately. RPPA rows are antibodies on ONE cohort, not cohorts, so they
-# must never reach the forest -- for ovarian an RPPA row would enter a k=13 pooled diamond
+# must never reach the forest -- for ovarian an RPPA row would enter a k=11 pooled diamond
 # built from TCGA_OV patients it shares. Separation is the guarantee; see R/rppa.R.
 TAB_RPPA   <- "Protein (RPPA)"
 # LAST, deliberately: provenance and people are what a reader comes back for, not what
@@ -503,26 +522,46 @@ PAGE_CSS <- "
 .sq-section-head { margin: 18px 0 6px 0; padding-bottom: 3px; font-size: 15px;
                    font-weight: 600; color: #333; border-bottom: 1px solid #e5e5e5; }
 
-/* The regulon drawer (0.1.11): closed by default, under the results. */
-.regulon-drawer { margin: 18px 0 8px 0; border-top: 1px solid #e5e5e5; padding-top: 6px; }
-.regulon-drawer > summary { cursor: pointer; font-size: 15px; font-weight: 600; color: #333; }
-/* Under its own section heading (Single query, step 326): opens like .fig-help. */
-.regulon-under-head { margin: 2px 0 12px 0; border-top: none; padding-top: 0; }
-.regulon-under-head > summary { font-size: 0.88em; font-weight: normal; color: #666;
-                                display: inline-block; }
-.regulon-under-head > summary::before { content: '\\25B8\\00a0'; }
-.regulon-under-head[open] > summary::before { content: '\\25BE\\00a0'; }
-.regulon-under-head > summary:hover { color: #222; }
-.regulon-net { margin: 10px 0 14px 0; }
-.regulon-net > p.note { margin-top: 10px; }
-/* Each column as wide as its table, a fixed gap, wrapping when the page is narrow (step 327:
-   1fr halves put the repressed table half a page from the activated one). */
-.regulon-cols { display: flex; flex-wrap: wrap; column-gap: 64px; row-gap: 8px; }
-.regulon-cols h5 { margin: 6px 0 4px 0; font-size: 13px; font-weight: 600; color: #444; }
-.regulon-table { border-collapse: collapse; font-size: 13px; }
-.regulon-table th, .regulon-table td { padding: 2px 14px 2px 0; text-align: left; }
-.regulon-table th { font-weight: 600; color: #555; border-bottom: 1px solid #e5e5e5; }
-.regulon-table td.num, .regulon-table th.num { text-align: right; }
+/* A heading with its help behind a '?' (figure_help_html() in R/plots.R, step 379). The margins
+   are the plain heading's, so two figures side by side keep their headings on one line. */
+.help-head { margin: 18px 0 6px 0; }
+.help-head > summary { list-style: none; cursor: pointer; display: flex; align-items: center;
+                       padding-bottom: 3px; border-bottom: 1px solid #e5e5e5; }
+.help-head > summary::-webkit-details-marker { display: none; }
+.help-head > summary > .sq-section-head { margin: 0; padding: 0; border-bottom: none; }
+.help-q { display: inline-block; width: 16px; height: 16px; line-height: 14px; margin-left: 8px;
+          border: 1px solid #999; border-radius: 50%; text-align: center; font-size: 11px; color: #666; }
+.help-head > summary:hover .help-q, .help-head > summary:focus .help-q, .help-head[open] .help-q {
+  background: __BRAND_PURPLE__; border-color: __BRAND_PURPLE__; color: #fff; }
+.help-head > ul { margin: 8px 0 12px 0; padding: 10px 14px 10px 30px; background: __BRAND_PALE__;
+                  border-radius: 4px; font-size: 13px; color: #333; }
+.help-head > ul li { margin: 3px 0; line-height: 1.4; }
+
+/* The regulon section (step 379): three equal columns, the third set apart by a rule. */
+.regulon { margin: 4px 0 14px 0; font-size: 13px; color: #333; }
+.fig-help.regulon-fold { margin-top: 10px; }
+.regulon p.note { margin: 0; }
+.regulon-switch { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin-bottom: 10px; }
+.regulon-switch > .note { margin-left: 8px; }
+.regulon-switch .nav-pills { margin: 0; padding: 0; }
+.regulon-switch .nav-pills > li { float: left; margin: 0 6px 0 0; }
+.regulon-switch .nav-pills > li > a { padding: 3px 12px; border: 1px solid #ccc; border-radius: 3px;
+                                      background: #fff; color: #333; text-decoration: none; }
+.regulon-switch .nav-pills > li.active > a { background: __BRAND_PURPLE__; border-color: __BRAND_PURPLE__;
+                                             color: #fff; }
+.regulon-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; }
+.regulon-col > h5 { margin: 0; font-size: 14px; font-weight: 600; color: #333; }
+.regulon-col-reg { border-left: 1px solid #ddd; padding-left: 28px; margin-left: -12px; }
+.regulon-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 6px; }
+.regulon-table td { width: 42%; padding: 2px 10px 2px 0; overflow-wrap: anywhere; }
+.regulon-table td.regulon-bar { width: auto; }
+.regulon-table td.num { width: 34px; padding-right: 0; text-align: right; color: #777; }
+.regulon-table small { margin-left: 5px; color: #777; }
+.regulon-bar > div { height: 8px; background: #eee; border-radius: 2px; }
+.regulon-bar > div > span { display: block; height: 8px; border-radius: 2px; }
+.regulon-act { background: __BRAND_ORANGE__; }
+.regulon-rep { background: __BRAND_PURPLE__; }
+.regulon-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
 
 .narrow-page { max-width: 1400px; margin: 0 auto; padding-left: 5%; padding-right: 5%;
                padding-bottom: 64px; }
@@ -696,12 +735,9 @@ a:hover { color: __BRAND_DARK__; }
    rows, so both a left and a bottom gap are needed or the buttons touch on both axes.
    text-decoration is cleared on every state because downloadButton renders an <a>, and
    Bootstrap underlines links on hover and focus -- these are buttons, not links. */
-/* The one-line affordance that carries a figure's hover explanation. Muted and small on
-   purpose: it is a way in for a reader who needs it, not a caption competing with the
-   figure. `note-tuck` pulls a note up under the thing above it; this does the same, and is
-   its own class rather than a reuse so that restyling notes cannot silently restyle help. */
+/* A click-to-open fold: the Guide's and About's (.fold() in R/guide.R) and, on the Multiple query,
+   the regulon section. A figure's own help is .help-head above. */
 .fig-help { margin: 2px 0 12px 0; font-size: 0.88em; color: #666; }
-/* How to read this opens on click (step 252): a details box, not a hover. */
 .fig-help > summary { cursor: pointer; display: inline-block; }
 /* inline-block drops the browser's own disclosure triangle, so the arrow is drawn here. */
 .fig-help > summary::before { content: '\\25B8\\00a0'; }
@@ -1120,10 +1156,10 @@ ui <- navbarPage(
     # one of them reading the other's state anyway. The PLOTS stay separate outputs, so a
     # failure in either draws in its own box.
     #
-    # The forest's own help and notes are placed INSIDE forest_slot, under the forest, since
-    # step 245; see the comment on .sq_head() in the server.
+    # The forest's heading, help and notes are placed INSIDE forest_slot since step 245; see the
+    # comment on .sq_head().
     uiOutput("forest_slot"),
-    # The regulon drawer (0.1.11), only when the queried gene is a TF in the tissue's
+    # The regulon section (0.1.11), only when the queried gene is a TF in the tissue's
     # network(s), for a VIPER or an mRNA query alike. Its own section straight under the forest
     # row since step 326: as the page's last element it sat on the window's bottom edge.
     uiOutput("sq_regulon"),
@@ -1146,8 +1182,8 @@ ui <- navbarPage(
   # design, and this view shows that split rather than hiding it under "lung".
   #
   # There is deliberately NO horizon control here. tau is declared PER (tissue, endpoint)
-  # -- ovarian OS 48, luad OS 73/DFS 99, lusc OS 87/DFS 138, coad OS 142/DFS 103, breast
-  # none -- so one global selector would run four of the five panels at another panel's
+  # in PANEL_HORIZONS (R/registry.R), for example ovarian OS 48 and luad OS 73/DFS 99, so
+  # one global selector would run most panels at another panel's
   # horizon and silently change the estimand. Each panel takes horizon_for(ct, endpoint);
   # the value travels on that panel's own x-axis (.forest_xlab) and note.
   tabPanel(TAB_MULTI,
@@ -1181,18 +1217,16 @@ ui <- navbarPage(
         fluidRow(
           column(9,
             tags$p(class = "note note-body note-stack",
-                   "Every tissue in the registry runs as its own panel, at its own declared ",
-                   "follow-up horizon for the endpoint above. Nothing is pooled across panels. ",
-                   "Each tissue's primary endpoint differs, so a single endpoint is not every ",
-                   "panel's primary analysis. See the note on each panel.")),
+                   "Each cancer type is analysed on its own, and nothing is combined between ",
+                   "them. The main endpoint differs between cancer types; a note says when ",
+                   "this one is not the main one.")),
           # The export appears only AFTER a run, for the same reason the panels do: a
           # download button with nothing behind it is a promise the tab cannot keep.
           column(3, style = "text-align:right;", uiOutput("mq_dl_ui")))
       ),
-      # ONE forest help for the whole stack, not one per card: seven identical sentences
-      # down a column is noise, and the panels are the same figure seven times. The KM and
-      # HR help sit inside the per-tissue detail drawer instead, where they appear only for
-      # a tissue a reader has actually opened.
+      # ONE forest heading and help for the whole stack, not one per card: the panels are the
+      # same figure seven times. The KM and HR help sit inside the per-tissue detail drawer
+      # instead, where they appear only for a tissue a reader has actually opened.
       uiOutput("mq_help_forest"),
       uiOutput("mq_panels")
      ))
@@ -1250,15 +1284,12 @@ ui <- navbarPage(
         # scrolled past ten rows.
         fluidRow(
           column(9, tags$p(class = "note note-body note-stack",
-            "Each gene is analysed on its own over this tissue's cohorts for the endpoint ",
-            "above, at that tissue and endpoint's declared horizon. Nothing is pooled across ",
-            "genes, and no correction is applied across the list. A hand-picked set of ",
-            "ten is not a multiple-testing family. The anchor is each gene's rank in the ",
-            "genome-wide scan, reported per row.")),
+            "Each gene is analysed on its own, in all cohorts that recorded this endpoint. ",
+            "The p values are not adjusted for the number of genes in your list. For a TF, ",
+            "use the rank and q value in its details.")),
           column(3, div(style = "text-align: right;", uiOutput("mg_dl_ui"))))
       ),
       uiOutput("mg_notes"),
-      uiOutput("mg_help_hr"),
       uiOutput("mg_table_slot")
      ))
   ),
@@ -1285,12 +1316,10 @@ ui <- navbarPage(
         ),
         fluidRow(
           column(12, tags$p(class = "note note-body note-stack",
-            "Protein and phospho-protein measured by reverse-phase protein array on TCGA ",
-            "tumours. This is a SEPARATE layer, not another cohort: RPPA exists for TCGA ",
-            "only, so every query here is a single cohort and nothing is pooled. Rows are ",
-            "antibodies on the same patients. A phospho row reports the modified form of ",
-            "the protein above it. HRs are unstratified and are not on the same footing as ",
-            "this tissue's expression result for the same gene.")))
+            "Protein levels measured with antibodies (reverse-phase protein array, RPPA) in ",
+            "TCGA tumours. Each row is one antibody, and a phospho row measures the modified ",
+            "form of the protein. Each query uses one cohort, and the HRs are not stratified, ",
+            "so do not compare them directly with the expression results.")))
       ),
       uiOutput("rppa_overlap_note"),
       uiOutput("rppa_depmap_badge"),
@@ -1299,9 +1328,7 @@ ui <- navbarPage(
       # -- a deliberately different grammar (see rppa_panel_plot()) -- so the forest
       # explanation would be wrong on it rather than merely redundant.
       uiOutput("rppa_panel_slot"),
-      uiOutput("rp_help_hr"),
-      uiOutput("rppa_km_stack"),
-      uiOutput("rp_help_km")
+      uiOutput("rppa_km_stack")
      ))
   ),
 
@@ -1365,18 +1392,17 @@ server <- function(input, output, session) {
   # The MULTIPLE QUERY drawer and its table do NOT come through here. They are built inside
   # output$mq_panels, which already exists only for a tissue that produced a panel, so a
   # second gate there would be a gate on a gate.
-  .fig_help <- function(which, counter, head = NULL) renderUI({
+  #
+  # Neither do the Single query's forest and the Multiple genes and Protein tabs (step 379):
+  # their heading is built with the figure it names, so a refused query shows no heading.
+  .fig_help <- function(which, counter, head) renderUI({
     n <- counter()
     if (is.null(n) || n == 0) return(NULL)
-    tagList(if (!is.null(head)) .sq_head(head), HTML(figure_help_html(which)))
+    .sq_head(head, help = which)
   })
-  output$sq_help_forest <- .fig_help("forest", reactive(input$run))
   output$sq_help_km     <- .fig_help("km",     reactive(input$run), head = "km")
   output$sq_help_hr     <- .fig_help("hr",     reactive(input$run), head = "hr")
-  output$mq_help_forest <- .fig_help("forest", reactive(input$mq_run))
-  output$mg_help_hr     <- .fig_help("hr",     reactive(input$mg_run))
-  output$rp_help_hr     <- .fig_help("hr",     reactive(input$rp_run))
-  output$rp_help_km     <- .fig_help("km",     reactive(input$rp_run))
+  output$mq_help_forest <- .fig_help("forest", reactive(input$mq_run), head = "forests")
 
   ct <- reactive({ req(input$cancer_type); input$cancer_type })
 
@@ -1443,7 +1469,7 @@ server <- function(input, output, session) {
     # "no stratifier" message both have to follow the endpoint, not the tissue.
     sv <- strata_vars_of(ct(), input$endpoint)
     if (!length(sv)) return(tags$p(class = "note note-muted",
-      sprintf("No stratifier for %s on %s - models are unstratified.",
+      sprintf("No stratification is available for %s on %s.",
               cancer_label_of(ct()), input$endpoint %||% "this endpoint")))
     # The label is DERIVED from the registry, not written here. It said "Stratify by PAM50
     # subtyping" for every tissue until 2026-08-27; the moment lgg gained stratify_by = idh
@@ -1502,7 +1528,7 @@ server <- function(input, output, session) {
     n <- depmap_note(input$feature, input$kind, DEPMAP_LISTS)
     if (is.null(n)) return(NULL)
     tags$p(class = paste("note note-tuck", paste0("note-", n$tone)),
-           HTML(info_note_html(n$text, n$info)))
+           n$text)
   })
 
   output$cptac_badge <- renderUI({
@@ -1514,12 +1540,12 @@ server <- function(input, output, session) {
     if (is.na(n) || n == 0) {
       tags$p(class = "note note-muted note-tuck",
             HTML(info_note_html(
-              sprintf("CPTAC-BRCA proteomics (independent MS cohort, n=%d): not quantified for this gene.",
+              sprintf("CPTAC protein detection: not measured for this gene (%d breast tumours).",
                       CPTAC_N), CPTAC_BADGE_INFO)))
     } else {
       tags$p(class = "note note-good note-tuck",
             HTML(info_note_html(
-              sprintf("CPTAC-BRCA proteomics: protein detected in %d/%d tumours (%.0f%%).",
+              sprintf("CPTAC protein detection: found in %d of %d breast tumours (%.0f%%).",
                       n, CPTAC_N, 100 * n / CPTAC_N), CPTAC_BADGE_INFO)))
     }
   })
@@ -1541,12 +1567,9 @@ server <- function(input, output, session) {
     req(SHOW_IMMUNE_MEDIATION, input$feature)
     r <- .row_for(.scans()$immune_mediation_summary, input$feature)
     if (is.null(r)) return(NULL)
-    # Same rule as the CNA badge below, and now literally the same code: it used to be
-    # written out here a second time (2026-08-18, step 48).
-    mediated <- mediation_is_explained(r)
-    tags$p(class = paste("note note-tuck", if (mediated) "note-warn" else "note-good"),
-          sprintf("Immune mediation test: signal %s explained by %s infiltration (HR %.2f -> %.2f after adjusting, p=%.2g).",
-                  if (mediated) "IS" else "NOT", r$immune_feature, r$HR_unadj, r$HR_adj, r$p_adj))
+    # Same rule and same three states as the CNA badge below, both from R/plots.R.
+    n <- immune_mediation_note(r)
+    tags$p(class = paste("note note-tuck", MEDIATION_CLASS[[n$state]]), n$text)
   })
 
   output$cna_mediation_badge <- renderUI({
@@ -1562,8 +1585,11 @@ server <- function(input, output, session) {
     # The threshold rule and the wording both live in cna_mediation_note() (R/plots.R) now,
     # where a test can reach them: this is a VERDICT produced by three thresholds, and it
     # was previously written out here, untested, next to the sprintf that renders it.
-    n <- cna_mediation_note(r)
-    tags$p(class = paste("note note-tuck", if (n$mediated) "note-warn" else "note-good"),
+    # The per-cohort rows are that endpoint's own file too (step 349): with two cohorts the
+    # pooled test cannot judge, so the line shows each cohort's HR beside the pooled one.
+    bc <- CNA_BY_COHORT[[paste0("cna_mediation_", tolower(input$endpoint))]]
+    n <- cna_mediation_note(r, bc[bc$tf == input$feature, ])
+    tags$p(class = paste("note note-tuck", MEDIATION_CLASS[[n$state]]),
            HTML(info_note_html(n$text, n$info)))
   })
 
@@ -1612,8 +1638,8 @@ server <- function(input, output, session) {
                ct(), input$feature)
   })
 
-  # The regulon drawer (0.1.11) for the query that was RUN (with_query()), never the live
-  # selectors, so the drawer, its CSV and the forest above always describe one query.
+  # The regulon section (0.1.11) for the query that was RUN (with_query()), never the live
+  # selectors, so the section, its CSV and the forest above always describe one query.
   sq_regulon <- reactive({
     r <- tryCatch(res(), error = function(e) NULL)
     q <- if (is.null(r)) NULL else attr(r, "query")
@@ -1622,7 +1648,8 @@ server <- function(input, output, session) {
   output$sq_regulon <- renderUI({
     if (input$run == 0) return(NULL)
     rg <- sq_regulon()
-    if (is.null(rg)) NULL else regulon_drawer_ui(rg, downloadButton("sq_regulon_csv", REGULON_DL_LABEL))
+    if (is.null(rg)) NULL else 
+      regulon_section_ui(rg, downloadButton("sq_regulon_csv", REGULON_DL_LABEL, class = "btn-export"), "sq")
   })
   output$sq_regulon_csv <- downloadHandler(
     filename = function() regulon_csv_name(sq_regulon()),
@@ -1713,8 +1740,8 @@ server <- function(input, output, session) {
     # forest, and worse without one, the reader could not tell which figure a line was about.
     # The heading waits for a Run, like every figure's help: a title over an empty box is
     # a label for nothing.
-    fhead  <- if (isTRUE(input$run > 0)) .sq_head("forest")
-    fnotes <- tagList(uiOutput("sq_reading"), uiOutput("sq_help_forest"),
+    fhead  <- if (isTRUE(input$run > 0)) .sq_head("forest", help = "forest")
+    fnotes <- tagList(uiOutput("sq_reading"),
                       uiOutput("tau_note"),
                       uiOutput("pooled_note"),
                       uiOutput("scan_rank"),
@@ -1816,7 +1843,7 @@ server <- function(input, output, session) {
 
   # k is a per-query quantity, not a tissue constant: a regulator below VIPER's
   # minimum regulon size drops out of individual cohorts, so the ovarian panel can
-  # pool 12 cohorts for one TF and fewer for the next. State it rather than let the
+  # pool 11 cohorts for one TF and fewer for the next. State it rather than let the
   # user assume the cohort count they ticked is the k they got.
   output$pooled_note <- renderUI({
     r <- tryCatch(res(), error = function(e) NULL)
@@ -1871,7 +1898,7 @@ server <- function(input, output, session) {
       # horizon_for(ct_, ep), NOT the bare horizon_for(ct_): since horizons became
       # per-endpoint (2026-07-27) the bare call returns min() over the tissue's taus, which
       # is the OTHER endpoint's window for luad/DFS (73 vs the scan's 99) and coad/OS (103
-      # vs 142). That silently suppressed the rank on two of the seven scans -- including
+      # vs 142 then; colon DFS is 142 too since step 367). That silently suppressed the rank on two of the seven scans -- including
       # LUAD's primary endpoint -- because the lookup correctly refused a horizon it could
       # not match. It failed SAFE, which is why nothing caught it. tests/test_scan_rank_wiring.R
       # pins this against each scan's own recorded max_fu.
@@ -1903,7 +1930,7 @@ server <- function(input, output, session) {
     bad <- Filter(function(x) isTRUE(x$ph_violated), r$per_cohort)
     if (!length(bad)) return(NULL)
     tags$p(class = "note note-warn note-tuck",
-      sprintf("Proportional hazards rejected in %s. The HR there is a time-average of an effect that changed during follow-up; a shorter horizon may describe it better.",
+      sprintf("In %s the HR changed during follow-up, so it is an average over time. A shorter follow-up may describe it better.",
               paste(names(bad), collapse = ", ")))
   })
 
@@ -1913,7 +1940,7 @@ server <- function(input, output, session) {
     r <- tryCatch(res(), error = function(e) NULL)
     req(r, r$max_followup)
     tags$p(class = "note note-body",
-      sprintf("Follow-up truncated at %g months: patients still at risk are censored there, not excluded. HRs below describe that window only.",
+      sprintf("Follow-up is limited to %g months. No patient is left out, but later events are not counted.",
               r$max_followup))
   })
 
@@ -2331,7 +2358,7 @@ server <- function(input, output, session) {
                 plotOutput(paste0("mq_forest_", ct),
                            height = if (ok) sprintf("%dpx", mq_forest_h_px(k)) else "auto")),
             uiOutput(paste0("mq_note_", ct)),
-            uiOutput(paste0("mq_regulon_", ct)),   # the regulon drawer (0.1.11)
+            uiOutput(paste0("mq_regulon_", ct)),   # the regulon section (0.1.11)
             # The KM curves and the per-cohort table now live behind a per-tissue
             # toggle, CLOSED by default. Measured at the five panels of the day, forest +
             # KM tabset + DataTable came to 41,100px of page; the forests are a small
@@ -2380,7 +2407,7 @@ server <- function(input, output, session) {
       # That split is deliberate: the ZIP export pastes the same sentences into the CSV's
       # panel_note column, and a panel note written twice would be free to drift from the
       # one the reader saw on screen. Severity travels as the vector's names.
-      # The regulon drawer (0.1.11), from this panel's own tissue network(s) and the feature
+      # The regulon section (0.1.11), from this panel's own tissue network(s) and the feature
       # the run used. NULL when the panel did not run or the feature is not a TF there.
       mq_reg <- reactive({
         e <- mq_res()[[ct_]]
@@ -2390,7 +2417,8 @@ server <- function(input, output, session) {
         if (input$mq_run == 0) return(NULL)
         rg <- mq_reg()
         if (is.null(rg)) NULL else
-          regulon_drawer_ui(rg, downloadButton(paste0("mq_regulon_csv_", ct_), REGULON_DL_LABEL))
+          regulon_section_ui(rg, downloadButton(paste0("mq_regulon_csv_", ct_), REGULON_DL_LABEL,
+                                                class = "btn-export"), paste0("mq_", ct_), fold = TRUE)
       })
       output[[paste0("mq_regulon_csv_", ct_)]] <- downloadHandler(
         filename = function() regulon_csv_name(mq_reg()),
@@ -2443,13 +2471,13 @@ server <- function(input, output, session) {
             # Nothing is refit -- km_plot() draws from r$km, the survfit get_survival()
             # already computed. With the detail closed by default, the page draws ZERO
             # curves until a reader asks for one, where it used to draw one set per panel.
-            HTML(figure_help_html("km")),
+            .sq_head("km", help = "km"),
             do.call(tabsetPanel, c(
               id = paste0("mq_km_tabset_", ct_),
               lapply(names(Filter(function(x) isFALSE(x$skipped), e$res$per_cohort)),
                      function(co) tabPanel(co, plotOutput(paste0("mq_km_", co),
                        height = sprintf("%dpx", round(km_size_in()[["height"]] * 96))))))),
-            HTML(figure_help_html("hr")),
+            .sq_head("hr", help = "hr"),
             DTOutput(paste0("mq_table_", ct_)))
       })
 
@@ -2519,7 +2547,7 @@ server <- function(input, output, session) {
   output$mg_strata_ui <- renderUI({
     sv <- strata_vars_of(mg_ct(), input$mg_endpoint)
     if (!length(sv)) return(tags$p(class = "note note-muted",
-      sprintf("No stratifier for %s on %s - models are unstratified.",
+      sprintf("No stratification is available for %s on %s.",
               cancer_label_of(mg_ct()), input$mg_endpoint %||% "this endpoint")))
     # Derived from the registry -- see the note above output$strata_ui's copy of this line.
     tagList(
@@ -2641,7 +2669,7 @@ server <- function(input, output, session) {
   output$mg_table_slot <- renderUI({
     if (is.null(input$mg_run) || input$mg_run == 0) return(NULL)
     if (!length(mg_res()$entries)) return(NULL)
-    DTOutput("mg_table")
+    tagList(.sq_head("hr", help = "hr"), DTOutput("mg_table"))
   })
 
   output$mg_table <- renderDT({
@@ -2826,8 +2854,9 @@ server <- function(input, output, session) {
     # the second copy inside a box the size of a panel that was never drawn.
     p <- tryCatch(rppa_res(), error = function(e) NULL)
     if (is.null(p) || !identical(p$status, "ok")) return(NULL)
-    plotOutput("rppa_panel", height = sprintf("%dpx",
-      round(rppa_panel_size_in(length(p$rows))[["height"]] * 96)))
+    tagList(.sq_head("rppa", help = "hr"),
+            plotOutput("rppa_panel", height = sprintf("%dpx",
+              round(rppa_panel_size_in(length(p$rows))[["height"]] * 96))))
   })
 
   output$rppa_panel <- renderPlot({
@@ -2877,7 +2906,7 @@ server <- function(input, output, session) {
   output$rppa_km_stack <- renderUI({
     est <- .rppa_est()
     if (!length(est)) return(NULL)
-    tagList(lapply(seq_along(est), function(i)
+    tagList(.sq_head("km", help = "km"), lapply(seq_along(est), function(i)
       div(class = "rppa-km",
           tags$h4(est[[i]]$antibody, class = "rppa-km-head"),
           plotOutput(paste0("rppa_km_", i),

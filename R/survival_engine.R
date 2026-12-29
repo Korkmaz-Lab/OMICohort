@@ -59,9 +59,9 @@ POOL_TEST <- "adhoc"
 # inputs beside it, letting a reader see whether a conclusion depends on the pooling choice.
 # The engine does NOT switch estimators below the threshold: annotate, don't substitute --
 # the same rule as the "!" PH marker and the truncation labels. Breast DFS (k=2) and COAD
-# DFS (k=4) sit here.
+# DFS (k=3) sit here.
 #
-# 5 is the conventional floor for random-effects meta-analysis (Jackson and Turner 2017;
+# 5 is a practical minimum for random-effects meta-analysis (Jackson and Turner 2017;
 # Bender et al. 2018). Like tau=48 it is declared from study design, not tuned against the
 # resulting p-values.
 POOL_MIN_K <- 5

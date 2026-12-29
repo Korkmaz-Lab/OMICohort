@@ -85,8 +85,8 @@ cptac_coverage <- function(path = CPTAC_RAW_PATH()) {
 # it is a property of the ASSAY: a low count means the protein is hard to measure by mass
 # spec, not that the patients lack it. The length cap is enforced by info_note_html().
 CPTAC_BADGE_INFO <- paste(
-  "Mass spec does not detect every protein in every sample, so this counts how measurable",
-  "the gene's protein is here. It is not a patient result and says nothing about outcome.")
+  "Mass spectrometry was run on the breast tumours of a separate cohort. A low number means that",
+  "the protein is hard to measure; it says nothing about outcome.")
 
 # ---- CPTAC PROTEIN AGREEMENT (release 0.1.8, BUILD_LOG steps 271 to 277) --------------
 # The second CPTAC line: for a TF, the Spearman correlation between a score and the TF's own
@@ -109,8 +109,8 @@ CPTAC_AGREEMENT_Q_FLOOR <- 0.001
 CPTAC_AGREEMENT_KINDS   <- c(viper = "TF activity", expr = "mRNA")
 
 CPTAC_AGREEMENT_INFO <- paste(
-  "Spearman correlation of this score with the TF's own protein across CPTAC tumours, q corrected",
-  "over all TFs tested. Not a survival result; mRNA usually follows protein more closely than TF activity.")
+  "Compares the score with the TF's own protein in breast tumours; q adjusts for all TFs tested. Activity",
+  "can change while the amount of protein does not, so a weak correlation does not make it wrong.")
 
 # list(text, agree, info) for one row of the file, or NULL when the query kind has no score
 # here. A row that lacks the columns of the 0.1.8 file stops loudly: the 0.1.7 file had no q,

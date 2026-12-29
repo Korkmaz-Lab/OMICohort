@@ -11,9 +11,9 @@
 # whatever matrices it finds. Baking makes `docker run` reproduce one published state.
 #
 # BUILD (from the project root, with the data tree present):
-#   docker build -t omicohort:0.1.11 .
+#   docker build -t omicohort:0.2.0 .
 # RUN:
-#   docker run --rm -p 7654:7654 omicohort:0.1.11    ->  http://localhost:7654
+#   docker run --rm -p 7654:7654 omicohort:0.2.0    ->  http://localhost:7654
 
 # R is pinned to the version this project is developed and tested on. rocker/r-ver
 # additionally pins a CRAN snapshot, which is what makes a rebuild in six months install
@@ -21,7 +21,7 @@
 FROM rocker/r-ver:4.5.2
 
 LABEL org.opencontainers.image.title="OMICohort" \
-      org.opencontainers.image.description="Multi-cohort Cox meta-analysis of molecular scores across 53 cancer cohorts" \
+      org.opencontainers.image.description="Multi-cohort Cox meta-analysis of molecular scores across 50 cancer cohorts" \
       org.opencontainers.image.licenses="GPL-3.0-or-later" \
       org.opencontainers.image.source="https://github.com/Korkmaz-Lab/OMICohort"
 

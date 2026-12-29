@@ -166,7 +166,7 @@ guide_facts <- function(scans_by_ct, features_by_ct = NULL, registry = COHORTS) 
                 function(f) readLines(f, warn = FALSE))
   reg <- if (length(tfl)) range(lengths(tfl)) else c(NA_integer_, NA_integer_)
 
-  # Tissues whose VIPER scores come from more than one network, for the regulon drawer's text
+  # Tissues whose VIPER scores come from more than one network, for the regulon section's text
   # (step 324). A list, so the figure checks do not take its counts for page figures: the
   # page prints them as words.
   multi_net <- as.list(Filter(function(n) n > 1L, vapply(cts, function(ct)
@@ -174,8 +174,8 @@ guide_facts <- function(scans_by_ct, features_by_ct = NULL, registry = COHORTS) 
 
   list(n_cohorts = nrow(registry), n_types = length(cts), tissues = ti,
        # The cohorts the seven primary scans are actually built from. `patients` and `events`
-       # below are summed over exactly these, so the page can now say 10,429 patients across
-       # 47 cohorts instead of implying they came from all 53.
+       # below are summed over exactly these, so the page can say how many cohorts the
+       # patients come from instead of implying that all registered ones contribute.
        n_cohorts_pooled = sum(vapply(ti, function(t) t$n_cohorts_ep, integer(1))),
        n_networks = length(nets), n_tf = tf, multi_net = multi_net,
        n_reg_min = reg[[1]], n_reg_max = reg[[2]],
@@ -201,15 +201,15 @@ guide_facts <- function(scans_by_ct, features_by_ct = NULL, registry = COHORTS) 
 # "a, b or c"
 .g_or <- function(x) if (length(x) < 2L) x else paste(paste(x[-length(x)], collapse = ", "), "or", x[length(x)])
 # The drawer's sentence about tissues scored by more than one network (step 324). It says
-# "both regulons", so it refuses any tissue with other than two: that sentence would be false.
+# "two buttons", so it refuses any tissue with other than two: that sentence would be false.
 .guide_multi_net <- function(m) {
   if (!length(m)) return("In the Multiple query, each tissue&rsquo;s panel has its own.")
   if (any(unlist(m) != 2L))
-    stop("the Guide's drawer text says 'both regulons', but these tissues have other than two ",
+    stop("the Guide says 'two buttons switch between them', but these tissues have other than two ",
          "networks: ", paste(names(m)[unlist(m) != 2L], collapse = ", "))
   paste0(.g_or(sprintf("%s scores combine %s networks", .g_esc(tools::toTitleCase(names(m))),
                        vapply(m, .g_word, ""))),
-         ", so both regulons are shown; in the Multiple query, each tissue&rsquo;s panel has its own.")
+         "; two buttons switch between them. In the Multiple query, each tissue&rsquo;s panel has its own.")
 }
 
 # A link to ANOTHER TAB of this app (step 249). The Guide and About each send the reader to
@@ -240,528 +240,221 @@ guide_facts <- function(scans_by_ct, features_by_ct = NULL, registry = COHORTS) 
     character(1)), collapse = ", ")
 }
 
-.guide_table <- function(f) {
-  rows <- vapply(f$tissues, function(t) sprintf(
-    paste0("<tr><td><b>%s</b></td><td>%s</td><td>%s</td><td>%s</td>",
-           "<td>%s</td><td>%s / %s</td><td>%s</td><td>%s</td></tr>"),
-    .g_esc(t$label), .g_int(t$n_cohorts), .guide_eps(t),
-    if (length(t$strata)) paste0("<code>", .g_join(t$strata), "</code>") else "none",
-    if (is.na(t$horizon)) "full" else paste0(.g_int(t$horizon), " mo"),
-    .g_int(t$k), .g_int(t$n),
-    .g_int(t$n_fdr), if (is.na(t$replicated)) "n/a" else
-      sprintf("%s of %s", .g_int(t$replicated), .g_int(t$discovered))), character(1))
+# ---- the page's building blocks (step 373) ------------------------------------------------
+# THE GUIDE IS SHORT ON PURPOSE (the author, 2026-12-29): the main idea is visible, about 700
+# words, and the technical detail is in folds. Before adding a visible sentence, ask whether it
+# belongs in a fold, or beside the figure in FIGURE_HELP (R/plots.R). The long version it replaced
+# is in backups/2026-12-29_step373_guide_in_app/. Every number comes from guide_facts() or from a
+# constant; tests/test_guide_derived.R holds the page to both.
+.fold <- function(title, ...) paste0('<details class="fig-help guide-fold"><summary>', title,
+                                     '</summary>', ..., '</details>')
+.li <- function(...) paste0('<li>', c(...), '</li>', collapse = "")
+.ul <- function(...) paste0('<ul class="guide-list">', .li(...), '</ul>')
+.tbl <- function(head, rows) paste0('<div class="guide-wrap"><table class="guide-tbl"><thead><tr>',
+  paste0('<th>', head, '</th>', collapse = ""), '</tr></thead><tbody>',
+  paste0('<tr>', rows, '</tr>', collapse = ""), '</tbody></table></div>')
+.td <- function(...) paste0('<td>', c(...), '</td>', collapse = "")
 
-  paste0(
-    # Eight columns still do not fit a narrow window. Scrolling the TABLE rather than the page
-    # is the rule the rest of the app follows for wide content.
-    '<div class="guide-wrap"><table class="guide-tbl"><thead><tr>',
-    '<th>Tissue</th><th>Cohorts</th><th>Endpoints</th><th>Stratified by</th>',
-    '<th>Horizon &tau;</th><th>Cohorts pooled / patients</th>',
-    # THE THRESHOLD IS INTERPOLATED, NEVER TYPED. Section 6 of tests/test_guide_derived.R
-    # allows exactly one occurrence of the number in non-comment source: the GUIDE_FDR
-    # declaration. A header that spelled it out would be a second copy, and a page that counts
-    # at one threshold while its heading claims another is unreadable from the outside.
-    '<th>Pass q &lt; ', format(GUIDE_FDR), '</th><th>Replicated</th>',
-    '</tr></thead><tbody>', paste(rows, collapse = ""), '</tbody></table></div>',
-
-    # WHAT THE COLUMNS MEAN, as a list rather than the single long sentence this used to be.
-    # The old paragraph ran five clauses together separated by semicolons and defined only two
-    # of the nine headings; "Clear FDR" in particular was a heading a reader could not decode
-    # and a definition that assumed they already knew what a false discovery rate controls.
-    # A reader meets this table before anything else on the page, so a column they cannot read
-    # is a number they will either ignore or misread.
-    '<p class="guide-fine">What the columns mean:</p>',
-    '<ul class="guide-list guide-fine">',
-    '<li><b>Cohorts</b>: how many separate patient series this tissue has in the tool. They ',
-    'are always analysed one at a time and then combined, never merged into a single pool.</li>',
-    '<li><b>Endpoints</b>: which survival endpoints were scanned across all regulators. The ',
-    '<b>primary</b> one is in bold; it is the endpoint the figures in this row describe. An ',
-    'endpoint appears here only if it was actually scanned, so an endpoint that never reached ',
-    'the minimum pool size is not listed.</li>',
-    '<li><b>Stratified by</b>: a clinical variable each cohort&rsquo;s model was given its own ',
-    'baseline risk for, so that patients are compared within a group rather than across ',
-    'groups. &ldquo;none&rdquo; means no stratifier was declared for that tissue.</li>',
-    '<li><b>Horizon &tau;</b>: follow-up beyond this many months is not used, which keeps a ',
-    'few very long-followed patients from carrying a result. &ldquo;full&rdquo; means the ',
-    'whole of the available follow-up is used.</li>',
-    '<li><b>Cohorts pooled / patients</b>: how many cohorts and how many patients actually ',
-    'entered the combined estimate for the primary endpoint. This can be fewer than ',
-    '<b>Cohorts</b>, because a cohort joins only if it recorded that endpoint.</li>',
-    '<li><b>Pass q &lt; ', format(GUIDE_FDR), '</b>: how many regulators cleared that ',
-    'threshold in the scan for this row. The q value is a Benjamini-Hochberg false discovery ',
-    'rate, which is a statement about the whole list rather than about any one regulator: of ',
-    'the regulators called here, at most about ', format(100 * GUIDE_FDR), ' in every hundred ',
-    'are ',
-    'expected to be there by chance. Where a stratifier is declared, the stratified scan is ',
-    'the one counted, since that is the estimate the app reports. Only regulators pooled over ',
-    'at least two cohorts are counted: one that a scan could score in a single cohort keeps ',
-    'its p but has no q, because a single cohort&rsquo;s own test is not the pooled test the ',
-    'others had.</li>',
-    # TWO BULLETS, AND THE SECOND ONE IS THE REASON. Until step 231 this was one bullet
-    # ending "in those tissues nothing survived the second look", which says the validation
-    # test ran and everything failed it. For a 0 of 0 that is false: nothing REACHED the test.
-    # The correct account was already on the page, under "What a hit does not mean" below, but
-    # a reader meets this table first, so the wrong sentence was the one being read. Do not
-    # collapse these back into one bullet, and do not name the tissues that currently read
-    # 0 of 0: any of them stops being a zero the moment a discovery arm clears, and a named
-    # tissue here would then be a typed figure that disagrees with the table above it.
-    '<li><b>Replicated</b>: the strictest column here. Each tissue&rsquo;s cohorts were split ',
-    'in two before any result was read. One set is used to <b>find</b> candidate regulators; ',
-    'the other, which took no part in finding them, is then used to <b>test</b> them. The ',
-    'column reads <i>held up of found</i>, so the second number is how many went into that ',
-    'test and the first is how many survived it.</li>',
-    '<li><b>A zero there is not a failed test.</b> <b>0 of 0</b> means the finding step ',
-    'returned nothing in that tissue, so nothing reached the test at all. It is not evidence ',
-    'against the <b>Pass q</b> figure beside it, which is the full scan over every cohort: a ',
-    'tissue can pass many regulators there and still read 0 of 0 here, because the finding set ',
-    'is a fraction of the cohorts and carries a fraction of the events.</li>',
-    '</ul>',
-    '<p class="guide-fine">Every figure in this table is computed when the app starts, from ',
-    'the same registry and result tables the analysis itself was run on. None of it is typed ',
-    'into this page, so it cannot disagree with the analysis it describes. For what these ',
-    'numbers do not license, see <i>What a hit does not mean</i>.</p>')
+# The cancer types as a sentence, from the registry's own labels.
+.guide_types <- function(f) {
+  x <- vapply(f$tissues, function(t) .g_esc(sub('^(.)', '\\L\\1', t$label, perl = TRUE)), "")
+  paste0(paste(x[-length(x)], collapse = ', '), ' and ', x[length(x)])
 }
 
-guide_html <- function(f) {
-  paste0(
-'<div class="guide">',
+# Which cancer types, how many cohorts, patients and events.
+.guide_table <- function(f) .tbl(
+  c("Cancer type", "Cohorts", "Endpoints", "Patients", "Events"),
+  vapply(f$tissues, function(t) .td(paste0("<b>", .g_esc(t$label), "</b>"), .g_int(t$n_cohorts),
+                                    .guide_eps(t), .g_int(t$n), .g_int(t$events)), ""))
 
-# The lockup, not the word. logo_full.png is mark + wordmark + "KORKMAZ LAB", trimmed to its
-# own ink by scripts/make_logo.py, so this is the one place the whole thing is shown at a size
-# it was drawn for. It stands IN the <h2> rather than above it: the image is the heading, so
-# printing "OMICohort" as text beside it would say the name twice on the same line -- exactly
-# the duplication the navbar mark was cropped to avoid (see scripts/make_logo.py).
+# The folded one: the genome-wide scans and their settings.
+.guide_scan_table <- function(f) .tbl(
+  c("Cancer type", "Cohorts combined", "Follow-up horizon", "Stratified by",
+    paste0("TFs with q &lt; ", format(GUIDE_FDR)), "Replicated"),
+  vapply(f$tissues, function(t) .td(
+    paste0("<b>", .g_esc(t$label), "</b>"), .g_int(t$k),
+    if (is.na(t$horizon)) "full" else paste(.g_int(t$horizon), "months"),
+    if (length(t$strata)) .g_esc(c(pam50 = "PAM50 subtype", idh = "IDH status")[[t$strata]]) else "none",
+    .g_int(t$n_fdr), if (is.na(t$replicated)) "n/a" else
+      sprintf("%s of %s", .g_int(t$replicated), .g_int(t$discovered))), ""))
+
+guide_html <- function(f) paste0(
+'<div class="guide">',
 '<div class="guide-hero">',
 '<h2 class="guide-h1"><img src="logo_full.png" class="guide-logo" alt="OMICohort"></h2>',
-# TWO COUNTS, AND THEY ARE OVER DIFFERENT SETS. This read "across N cohorts, covering P
-# patients" until step 178, which is a sentence that invites P/N: the patient total is summed
-# over the primary scans, and six of the 53 cohorts record a different endpoint and enter no
-# primary scan at all (SCANB's 3,273 patients among them). Both numbers were right and the
-# pairing was not. The second count is derived, never typed, for the same reason as the first.
-#
-# Step 178 kept the counts apart by splitting the sentence in two. Step 229 put them back in
-# one sentence at the author's request, which is safe only because the patient and event
-# totals now sit inside the clause about n_cohorts_pooled rather than beside n_cohorts, so
-# the number a reader would divide by is the number those totals were summed over. Do not
-# move that parenthesis back out to the head of the sentence.
-#
-# EVERY FIGURE HERE STAYS INTERPOLATED, and step 229 is the third demonstration of why. The
-# author's draft of this sentence typed 10,430 patients and 4,227 events, which is the
-# pre-step-178 corpus; the same stale pair had already had to be corrected once in the GitHub
-# repository description (board item (t), 2026-09-23). A typed figure here goes stale in
-# silence. test_guide_derived.R is what stops it.
-'<p class="guide-lead">A survival-analysis tool for asking whether a molecular score predicts ',
-'outcome across <b>', .g_int(f$n_cohorts), ' patient cohorts</b> in <b>', .g_int(f$n_types),
-' cancer types</b>, of which <b>', .g_int(f$n_cohorts_pooled), '</b> enter the ',
-'primary-endpoint analyses (<b>', .g_int(f$patients), ' patients</b> and <b>', .g_int(f$events),
-' recorded events</b>); the rest record a different endpoint and are queried on their own. ',
-'Each cohort is fitted on its own and the results combined by meta-analysis, never ',
-'merged into a single model. Unlike the public KM plotters, the score you query does not have to be a ',
-'gene&rsquo;s expression.</p>',
+'<p class="guide-lead"><b>See how a gene relates to patient survival.</b> OMICohort shows whether patients ',
+'with a higher score for a gene had better or worse outcomes, in <b>', .g_int(f$n_cohorts),
+' patient cohorts</b> from <b>', .g_int(f$n_types), ' cancer types</b>.</p>',
 '</div>',
 
-# ---------------------------------------------------------------- the distinguishing part
-'<h3 class="guide-h2">What makes this different: regulon activity, not expression</h3>',
+'<p>Choose a cancer type and a gene to get:</p>',
+.ul('a forest plot with the result of each cohort and the combined result',
+    'survival curves for each cohort',
+    'a table of the numbers'),
+'<p>You can download the figures and the table.</p>',
+'<p>Two scores are available. <b>mRNA expression</b> can be queried for any gene in the data. ',
+'<b>TF activity</b> can be queried for transcription factors (TFs), and is estimated from the expression ',
+'of the TF&rsquo;s target genes.</p>',
+'<p>Each cohort is analysed on its own before the results are combined. The main analyses cover ',
+.g_int(f$patients), ' patients and ', .g_int(f$events), ' recorded events in ', .g_int(f$n_cohorts_pooled),
+' of the cohorts.</p>',
 
-'<p>Most survival tools can answer one question: <i>does this gene&rsquo;s mRNA level predict ',
-'outcome?</i> That question has a known weakness when the gene is a <b>transcription factor</b>. ',
-'A TF does its work as a protein, and how much of that protein is active is set by things mRNA ',
-'does not see, such as phosphorylation, cofactor availability, whether it is in the nucleus at all. ',
-'A TF can be flat at the mRNA level and still be driving a tumour, and it can be highly ',
-'expressed and doing nothing.</p>',
+'<h3 class="guide-h2">Tabs overview</h3>',
+.ul('<b>Single query</b>: one gene in one cancer type.',
+    paste0('<b>Multiple query</b>: one gene in all ', .g_int(f$n_types), ' cancer types, side by side.'),
+    '<b>Multiple genes</b>: up to 10 genes in one cancer type.',
+    '<b>Protein (RPPA)</b>: protein levels measured in TCGA tumours.'),
 
-'<p>OMICohort asks a different question: <b>is this TF&rsquo;s regulatory program switched on?</b> ',
-'That is measured from the behaviour of the TF&rsquo;s regulon, the genes an ARACNe network ',
-'infers as its targets, in two steps.</p>',
+'<h3 class="guide-h2">What TF activity means</h3>',
+'<p>A TF works as a protein, so its mRNA level can say little about how active it is. OMICohort looks at ',
+'the TF&rsquo;s target genes instead. When the genes it activates are high in a tumour and the genes it ',
+'represses are low, the TF gets a high activity score for that patient. The targets are inferred ',
+'separately for each tissue. Activity and mRNA can point in opposite directions, and you can query both.</p>',
+.fold('How the activity score is computed',
+  .ul(paste0('<b>ARACNe</b> infers the target genes of each TF from how their expression varies together across ',
+             'the tumours of one tissue. Each target has a direction (activated or repressed) and a weight. ',
+             'The targets of a TF are called its regulon.'),
+      paste0('<b>VIPER</b> checks in each patient whether the targets move in the expected direction, and gives ',
+             'a normalized enrichment score (NES). The survival model uses this score.')),
+  '<p>There are ', .g_int(f$n_networks), ' networks: one for each cancer type, and a second one for breast. ',
+  'The two breast networks come from TCGA and SCAN-B, and both are used to score every breast tumour. ',
+  'Together the networks cover ', .g_int(f$n_tf), ' TFs from the ',
+  '<a href="https://humantfs.ccbr.utoronto.ca/" target="_blank" rel="noopener">Human Transcription Factors</a> ',
+  'database (v1.01; Lambert <i>et al.</i>, <i>Cell</i> 2018), with ', .g_int(f$n_reg_min), ' to ',
+  .g_int(f$n_reg_max), ' in each network.</p>'),
 
-'<div class="guide-steps">',
-'<div class="guide-step"><span class="guide-num">1</span><div>',
-'<b>ARACNe</b> builds the network. From tumour expression <i>within each tissue</i>, it infers ',
-'which genes each TF regulates, using mutual information and removing indirect edges. The output ',
-'is a <b>regulon</b> per TF: its inferred target set, each target carrying a confidence and a ',
-'direction. This is run per tissue, not borrowed; a breast regulon and a glioma regulon for ',
-'the same TF are different sets, because the TF does different work in each.',
-' The candidate regulators are the <i>same list</i> for every tissue: the human transcription ',
-'factors of the <a href="https://humantfs.ccbr.utoronto.ca/">Human Transcription Factors</a> ',
-'database (v1.01; Lambert <i>et al.</i>, <i>Cell</i> 2018), intersected per network with the ',
-'genes that survive expression filtering, which leaves <b>', .g_int(f$n_reg_min), ' to ',
-.g_int(f$n_reg_max), '</b> regulators per network. Sharing the list is what makes a TF ',
-'comparable across tissues: the regulons differ because the tissue does, not because the ',
-'candidate set did.',
-'</div></div>',
-'<div class="guide-step"><span class="guide-num">2</span><div>',
-'<b>VIPER</b> scores the activity. For one patient, it asks whether that TF&rsquo;s targets move ',
-'together in the direction the regulon predicts; activated targets up, repressed targets ',
-'down. Strong coordinated movement means the program is on. The result is a normalized enrichment ',
-'score (NES) per TF <i>per patient</i>, which is what the survival model then uses.',
-'</div></div>',
-'</div>',
+'<h3 class="guide-h2">Reading the results</h3>',
+'<p><b>Hazard ratio (HR).</b> The HR says how the risk of the event changes when the score is one standard ',
+'deviation (SD) higher. An HR of 1.25 means a 25% higher risk at any given time. Above 1, a higher score goes ',
+'with a worse outcome; below 1, with a better one. If the 95% confidence interval includes 1, there may be ',
+'no effect at all.</p>',
+'<p><b>Forest plot.</b> Each row is one cohort. The square is its HR and the line is the confidence interval. ',
+'The diamond at the bottom is the combined result, and the sentence under the plot puts it in words. Look first ',
+'at whether the cohorts point the same way.</p>',
+'<p><b>Survival curves.</b> The patients of one cohort are split at the median score, and each curve shows how ',
+'many in that half have not had the event yet. The curves are for looking at the data. The HR uses the exact ',
+'score of every patient, so if the two disagree, go by the HR.</p>',
+'<p>Click the &ldquo;?&rdquo; beside a heading in the app to see how to read that figure or table.</p>',
 
-'<p class="guide-callout"><b>The consequence to keep in mind:</b> VIPER activity and the ',
-'TF&rsquo;s own mRNA can point in opposite directions, and when they do, that is a finding rather ',
-'than a contradiction. They are measuring different things. Both are queryable here (the ',
-'<i>Score type</i> selector) so you can see when they disagree.</p>',
+.fold('How the cohorts are combined',
+  .ul(paste0('<b>Model.</b> Each cohort has its own Cox model, with the score standardized within that cohort. ',
+             'The results are combined by random-effects meta-analysis (REML), because the cohorts differ in ',
+             'platform, treatment and patients. The combined interval and p use the modified ',
+             'Hartung-Knapp-Sidik-Jonkman method, which allows for how few cohorts there are.'),
+      paste0('<b>I&sup2;</b> shows how much the cohorts disagree. Near 0% means no disagreement was detected; with ',
+             'few cohorts that is weak evidence that they agree. When it is high, the combined result may not ',
+             'describe any single cohort well.'),
+      paste0('<b>Follow-up horizon.</b> Each cancer type and endpoint has one horizon, the latest month at which ',
+             'every cohort still has patients under follow-up. Later events are not counted, so all cohorts ',
+             'cover the same period.'),
+      paste0('<b>Stratification.</b> Breast models are stratified by PAM50 subtype and lower-grade glioma models by ',
+             'IDH status. Each group has its own baseline risk, and the score is assumed to have the same effect in ',
+             'all groups.'),
+      paste0('<b>A &ldquo;!&rdquo; mark</b> means that the HR changed during follow-up, by the proportional hazards test. ',
+             'The HR is then an average over time.'),
+      paste0('<b>The axis</b> of the forest is logarithmic: HR 0.5 and HR 2 are equally far from the line at 1, ',
+             'labelled &ldquo;', .g_esc(FOREST_NULL_LABEL), '&rdquo;.'),
+      paste0('<b>An arrowhead</b> on the diamond means that it is cut to fit the plot. This happens when the combined ',
+             'interval is more than ', .g_word(FOREST_EXTREME_RATIO), ' times as wide as the cohorts&rsquo; intervals ',
+             'together. The full interval is in the right column.'))),
 
-'<p>This is the part of the tool with no public equivalent: <b>', .g_int(f$n_networks),
-' tissue-specific ARACNe networks</b> covering <b>', .g_int(f$n_tf), ' transcription factors</b>, ',
-'each TF&rsquo;s activity tested against survival in every cohort that carries the endpoint, then ',
-'pooled. There are more networks than cancer types because <b>breast carries two</b>, one ',
-'inferred from TCGA tumours and one from SCAN-B, each used with the cohort it came from.</p>',
+.fold('The results table and its CSV file',
+  '<p>One row per cohort, and a last row, POOLED, for the combined result (k is the number of cohorts).</p>',
+  .ul('<b>cohort</b>, <b>n</b> and <b>events</b>: the cohort, its patients, and how many had the event before the horizon.',
+      '<b>HR</b>, <b>95% CI</b> and <b>p</b>: the hazard ratio per SD, its interval, and the test against 1.',
+      '<b>log-rank p</b>: the test of the two survival curves.',
+      paste0('<b>PH p</b>: the proportional hazards test. A <b>!</b> marks p &lt; ', format(PH_ALPHA),
+             ': the HR changed during follow-up.'),
+      '<b>stratified</b>: whether the model was stratified. The last row counts the cohorts that were.'),
+  '<p>A cohort that could not be estimated keeps its row, without estimates. In Multiple query the table is behind ',
+  'the &ldquo;', .g_esc(MQ_DETAIL_SHOW), '&rdquo; link.</p>',
+  '<p>In Multiple genes, each row is a <b>gene</b>. <b>cohorts</b> is the number of cohorts with an estimate, and ',
+  '<b>PH</b> is the number of cohorts with a &ldquo;!&rdquo;. The arrow opens the details of the gene. The genes ',
+  'stay in the order you typed.</p>',
+  '<p>The CSV file has more columns:</p>',
+  .ul('<code>feature</code>, <code>endpoint</code>, <code>max_fu</code>: the query and its horizon in months',
+      '<code>ci_lb</code>, <code>ci_ub</code>: the interval',
+      '<code>logrank_p</code>, <code>ph_p</code>, <code>ph_violated</code>, <code>strata_adj</code>: the tests, the &ldquo;!&rdquo; and the stratification',
+      '<code>pool_strata_k</code>: how many of the combined cohorts were stratified',
+      paste0('<code>pool_ci_identified</code>: FALSE when fewer than ', format(POOL_MIN_K), ' cohorts were combined, ',
+             'too few to estimate how much they differ'),
+      '<code>HR_fe</code>, <code>p_fe</code>: the fixed-effect result on the same cohorts, for comparison')),
 
-'<p>Doing that for every regulator in a network at once is what this page calls a <b>scan</b>. ',
-'One scan covers one cancer type and one endpoint: every TF in that tissue&rsquo;s network is ',
-'tested in every cohort recording that endpoint, each cohort fitted on its own, the fits ',
-'pooled, and the pooled p values then corrected together across the whole regulator list. ',
-'Correcting them together is what makes the number of hits a statement about the list rather ',
-'than about any one TF, and it is why a scan reports far fewer regulators than it tested. ',
-'All <b>', .g_int(f$n_types), ' cancer types were scanned genome-wide across the full ',
-'regulator list</b>, and each was also split into a discovery set and a held-out validation ',
-'set.</p>',
+.fold('The regulon of a TF',
+  '<p>For a TF, the section &ldquo;Regulon of&rdquo; under the forest has three columns: the targets it activates, ',
+  'the targets it represses, and the TFs that target it. Each column shows the ',
+  .g_word(as.integer(formals(regulon_of)$top)), ' strongest, and the bar shows how strong the link is.</p>',
+  '<p>The CSV file has every target and the numbers behind the bars:</p>',
+  .ul('<code>tfmode</code> (from -1 to 1) is the direction and strength of the co-expression with the TF.',
+      '<code>likelihood</code> is the mutual information between them. It is not a 0 to 1 score.',
+      '<code>score</code>, the number beside the bar, is the size of <code>tfmode</code> times <code>likelihood</code>.'),
+  '<p>', .guide_multi_net(f$multi_net), '</p>'),
 
-# ---------------------------------------------------------------- the data
-'<h3 class="guide-h2">The data</h3>',
-'<p>Public cohorts only, with clinical follow-up: TCGA, METABRIC, SCAN-B, CGGA and curated GEO ',
-'series. A cohort is included for an endpoint only if it actually carries that endpoint, ',
-'which is why the pool size <i>k</i> changes when you switch between OS and DFS. ',
-# What DFS holds (step 246, at the author's request). The label is the registry's slot name,
-# and each source fills it with its own field: the TCGA CDR's progression-free interval (all
-# TCGA cohorts, scripts/stage_common.py), METABRIC's relapse-free survival, and each GEO
-# series' own field. test_guide_derived.R holds the registry to exactly those three families.
-'<b>DFS</b> is the name used here for each cohort&rsquo;s recurrence or progression endpoint as ',
-'its source records it: the progression-free interval for TCGA, relapse-free survival for ',
-'METABRIC, and each GEO series&rsquo; own disease-free, relapse, recurrence, distant-metastasis or progression ',
-'field. They count the same kind of event, the disease returning or advancing, but are not one ',
-'identical definition.</p>',
-.guide_table(f),
+.fold('Tumour vs normal tissue',
+  '<p>This panel shows whether the score is higher in the tumour than in normal tissue of the same patient. It is ',
+  'background on the gene and says nothing about survival. Only some TCGA cohorts have such pairs.</p>',
+  .ul('The number to read is the median difference within patients, with a Wilcoxon signed-rank p.',
+      'One unit is one SD of the cohort&rsquo;s tumours. For mRNA the panel also gives a fold change, computed from TPM.',
+      'Blood samples are not used as normal tissue.')),
 
-# ---------------------------------------------------------------- reading the output
-'<h3 class="guide-h2">Reading what comes back</h3>',
+.fold('The notes above the forest plot',
+  '<p>There are up to four short annotations from outside the survival cohorts. They do not change the hazard ratio. ',
+  'All except the DepMap annotation are <b>breast only</b>.</p>',
+  .ul('<b>DepMap.</b> Says when a gene is &ldquo;common essential&rdquo;: nearly every cancer cell line stops growing without it, which makes it a poor selective drug target.',
+      '<b>CPTAC protein detection.</b> In how many breast tumours of a separate cohort mass spectrometry detected the protein. A low count means the protein is hard to measure.',
+      '<b>CPTAC protein agreement.</b> For a TF, how well the score follows the measured protein in those tumours (Spearman correlation). Activity can change without the amount of protein changing, so a weak correlation does not count against the score.',
+      paste0('<b>Copy number</b> (TF activity only). The HR before and after adjusting for the gene&rsquo;s own copy number. ',
+             'A verdict is given only when the pooled association before adjusting has p &lt; ', format(MEDIATION_ALPHA),
+             '. Only TCGA_BRCA and METABRIC have copy-number data, and with two cohorts no TF passes, so the note ',
+             'says that they are too few to judge. These models are fitted without PAM50 stratification, so their HRs ',
+             'can differ from the forest&rsquo;s.'))),
 
-'<h4 class="guide-h3">The hazard ratio</h4>',
-'<p>Every result is a <b>hazard ratio per one standard deviation</b> of the score, within that ',
-'cohort. HR&nbsp;=&nbsp;1.25 means: patients one SD higher on this score have 25% higher ',
-'instantaneous risk of the event at any given moment.</p>',
-'<ul class="guide-list">',
-'<li><b>HR &gt; 1</b>: higher score, worse outcome. <b>HR &lt; 1</b>: protective.</li>',
-'<li>It is <b>not</b> a fold change, and not "25% more patients died". It is a rate ratio.</li>',
-'<li><b>Read the confidence interval, not the point estimate.</b> HR 1.3 [0.9, 1.7] and ',
-'HR 1.2 [1.15, 1.25] do not mean &ldquo;1.3 is stronger&rdquo;. An HR of 1 means no effect at ',
-'all, and the interval is the range of values the data are consistent with, so the question is ',
-'whether 1 falls inside the interval. The first interval is between 0.9 and 1.7, which ',
-'contains 1, so no effect is one of the possibilities. The second interval is between 1.15 ',
-'and 1.25, which is entirely above 1, so no effect is not a possibility here.</li>',
-'<li>Per-SD units are what make cohorts comparable. A raw score unit means something different ',
-'in each cohort; an SD does not.</li>',
-'</ul>',
+.fold('When a cohort or a curve is missing',
+  '<p>The app always says what is missing and why:</p>',
+  .ul('The cohort did not record the endpoint, or did not measure the gene.',
+      'It has too few events, or its model could not be estimated.',
+      'The curve cannot be drawn because half or more of the patients share the lowest score, often a gene that is not detected in most tumours. The HR is still shown.')),
 
-'<h4 class="guide-h3">The forest plot</h4>',
-'<p>One row per cohort, so you can see the evidence before it is combined. The box is the ',
-'cohort&rsquo;s HR and its area reflects how much that cohort contributes; the horizontal line is ',
-'the CI; the <b>diamond at the bottom is the pooled estimate</b>.</p>',
-'<ul class="guide-list">',
-# THE 0.1.11 FOREST (step 324), approved by the author 2026-11-17. The label, the ratio, the
-# threshold and the rate names are read from R/plots.R, never typed: tests/test_guide_derived.R.
-'<li><b>The axis is logarithmic.</b> An HR of 0.5 and an HR of 2, equal effects in opposite ',
-'directions, sit at the same distance from 1. The vertical line at 1 is labelled &ldquo;',
-.g_esc(FOREST_NULL_LABEL), '&rdquo;; a box to its left means a higher score goes with a lower ',
-'hazard, and to its right, a higher one.</li>',
-'<li><b>An arrowhead means the diamond is cut.</b> With two or three cohorts the pooled interval ',
-'can be far wider than any cohort&rsquo;s. When it is more than ', .g_word(FOREST_EXTREME_RATIO),
-' times the span the cohorts&rsquo; intervals cover together, the axis is fitted to the cohorts, ',
-'the diamond is cut where the axis ends, and an arrowhead marks the cut. The full interval is ',
-'always printed in the right column.</li>',
-'<li><b>Pooling is random-effects Restricted Maximum Likelihood (REML)</b>, not fixed-effect. A fixed-effect pool assumes every ',
-'cohort is estimating the identical number and treats disagreement between them as noise. Cohorts ',
-'here differ in platform, treatment era and case mix, so they are not estimating the identical ',
-'number, and a random-effects pool says so by widening the interval. The interval and the pooled p use the modified Hartung-Knapp-Sidik-Jonkman method, which allows for how few cohorts are combined and is never narrower than the standard interval.</li>',
-'<li><b>I&sup2; is the disagreement/heterogeneity</b> between cohorts, as a percentage of the total variation. ',
-'Near 0% means they tell the same story. High I&sup2; with a significant diamond is the case to ',
-'be careful with, the average may not describe any actual cohort.</li>',
-'<li><b>A row that does not clear significance is not a failed replication.</b> Small cohorts have ',
-'wide intervals. The question is whether the effects point the same way.</li>',
-'<li><b>The first line under the forest reads the pooled HR in words.</b> When the pooled p is below ',
-format(READING_ALPHA), ' it says by how much ',
-.g_or(sprintf('the %s (%s)', .g_esc(RATE_NAME), names(RATE_NAME))),
-' is higher or lower per SD of the score, in bold with a bar beside it; otherwise it says there is no clear association.</li>',
-'</ul>',
+'<h3 class="guide-h2">The cohorts</h3>',
+'<p>All cohorts are public and have clinical follow-up. They come from TCGA, METABRIC, SCAN-B, CGGA and published ',
+'series, most of them from GEO, and cover these cancer types: ', .guide_types(f), '.</p>',
+'<p><b>Read overall survival (OS) with caution in breast cancer and lower-grade glioma.</b> The TCGA Pan-Cancer ',
+'Clinical Data Resource advises this, because the TCGA patients need longer follow-up.</p>',
 
-'<h4 class="guide-h3">The Kaplan-Meier plot</h4>',
-'<p>The KM curves split patients at the <b>median</b> of the score and show the observed survival ',
-'of the two halves. It is the most intuitive panel and the easiest to over-read, so:</p>',
-'<ul class="guide-list">',
-'<li><b>The KM is not the model.</b> The HR is fitted on the <i>continuous</i> score, using every ',
-'patient&rsquo;s actual value. The KM throws that away and dichotomizes at the median, purely to ',
-'draw a picture. They can disagree in emphasis; the HR is the result.</li>',
-'<li>Curves are drawn per cohort, never on merged patients; pooling happens at the level of ',
-'effect estimates, never by concatenating datasets.</li>',
-'<li>Vertical ticks are censored patients (last known alive, or lost to follow-up).</li>',
-'<li>Separation late in a curve where few patients remain is the least reliable part of it.</li>',
-'</ul>',
+.fold('Cohorts, patients and events in each cancer type',
+  .guide_table(f),
+  '<p>The main endpoint of each cancer type is in bold, and patients and events are counted for it. OS is overall ',
+  'survival. DFS covers the return or progression of the disease.</p>'),
 
-# THE RESULTS TABLE (step 251), at the author's request after step 250. Read off survtable(),
-# survtable_display(), .strat_col() and mgene_display(). tests/test_guide_derived.R holds the
-# column names to the code that makes them: a column added without a sentence here fails there.
-# The thresholds and the Multiple query link text are interpolated, never typed. Step 251 also
-# added a "Downloads" subsection; step 252 removed it at the author's call, keeping only the
-# CSV's column meanings, below, which nothing else on the page carries.
-'<h4 class="guide-h3">The results table</h4>',
-'<p>Under the KM curves is the table of numbers behind the forest: one row for every selected ',
-'cohort, including any that could not be estimated, and a last row for the pooled estimate. ',
-'Each Multiple query panel has the same table, behind its &ldquo;', .g_esc(MQ_DETAIL_SHOW),
-'&rdquo; link.</p>',
-'<ul class="guide-list">',
-'<li><b>cohort</b>: the cohort&rsquo;s name. The last row reads POOLED, with k, the number of ',
-'cohorts pooled, and I&sup2;. It stays at the bottom whichever column is sorted, because it ',
-'summarizes the rows above it and is not one of them.</li>',
-'<li><b>n</b> and <b>events</b>: the patients in that cohort&rsquo;s model, and how many of them ',
-'had the event before the horizon. The events, more than n, decide how precise the ',
-'cohort&rsquo;s hazard ratio can be. Both are blank on the pooled row.</li>',
-'<li><b>HR</b> and <b>95% CI</b>: the hazard ratio per SD and its interval, from the ',
-'cohort&rsquo;s own Cox model. On the pooled row they are the random-effects estimate, the ',
-'diamond.</li>',
-'<li><b>p</b>: the Wald test of that hazard ratio against 1. On the pooled row it tests the ',
-'pooled estimate, by the same modified Hartung-Knapp-Sidik-Jonkman method as its interval.</li>',
-'<li><b>log-rank p</b>: the test of the two median-split KM curves. It answers a different ',
-'question from p, as the KM section explains. It is blank on the pooled row, and for a cohort ',
-'whose curves are withheld.</li>',
-'<li><b>PH p</b>: the test of proportional hazards, the assumption that the hazard ratio stays ',
-'the same throughout follow-up. A <b>!</b> marks p &lt; ', format(PH_ALPHA), ': the ratio ',
-'changes over time, so the HR is an average over follow-up and not one constant ratio. A pooled ',
-'estimate has no such test, so it is blank there.</li>',
-'<li><b>stratified</b>: whether the cohort&rsquo;s model was stratified on the tissue&rsquo;s ',
-'stratifier. It reads no for a tissue that declares none, and for a cohort whose patients lack ',
-'the labels or all share one. On the pooled row it says how many of the k cohorts were, for ',
-'example &ldquo;2 of 3&rdquo;, because a pool that mixes the two averages two kinds of ',
-'estimate; it is blank when none was.</li>',
-'<li>A cohort that could not be estimated keeps its row, with its n and events where they are ',
-'known and the estimates blank. The note under the forest gives the reason.</li>',
-'</ul>',
-'<p>Sorting a column sorts by its numbers, so the smallest p comes first. The 95% CI column does ',
-'not sort, because an interval has no single value to order by. When a horizon is in force, ',
-'the caption under the table states it.</p>',
-# The table's CSV columns, kept when the Downloads subsection was removed in step 252: the
-# buttons explain themselves, but nothing else tells a reader of the file what these mean.
-'<p>The <b>Table (CSV)</b> download has the same rows with fuller columns, so the ',
-'file explains itself apart from the app: <code>feature</code>, <code>endpoint</code> and ',
-'<code>max_fu</code>, the horizon in months, on every row; the interval as <code>ci_lb</code> ',
-'and <code>ci_ub</code>; <code>logrank_p</code> and <code>ph_p</code>; and ',
-'<code>ph_violated</code> and <code>strata_adj</code>, TRUE or FALSE for the ! and for ',
-'stratified. Four belong to the pooled row: <code>pool_strata_k</code>, the number of ',
-'stratified cohorts in it; <code>pool_ci_identified</code>, FALSE when fewer than ',
-format(POOL_MIN_K), ' cohorts were pooled, too few to estimate how much they truly differ; and ',
-'<code>HR_fe</code> and <code>p_fe</code>, the fixed-effect estimate on the same cohorts, which ',
-'shows whether a result depends on the pooling method.</p>',
-'<p>On the Multiple genes tab a row is a gene, not a cohort, and the table is built for comparing ',
-'genes. <b>gene</b> is the symbol; <b>cohorts</b> is how many of the selected cohorts produced an ',
-'estimate; <b>n</b> and <b>events</b> are summed over those cohorts; <b>HR</b>, <b>95% CI</b> and ',
-'<b>p</b> are the gene&rsquo;s pooled estimate; and <b>PH</b> counts the cohorts where ',
-'proportional hazards was rejected. The arrow at the start of a row opens the rest: I&sup2;, the ',
-'DepMap line, the gene&rsquo;s notes and its own per-cohort table. This table does not sort: the ',
-'order is the list you typed, and ranking a hand-picked list by p is the reading its note warns ',
-'against.</p>',
+.fold('What DFS means, and how the main endpoint was chosen',
+  '<p><b>DFS</b> is the progression-free interval for TCGA, relapse-free survival for METABRIC, and each GEO ',
+  'series&rsquo; own disease-free, relapse, recurrence, distant-metastasis or progression field. They all count the ',
+  'disease returning or advancing, in some cohorts also death, but their definitions are not identical.</p>',
+  '<p>If only one endpoint is recorded in at least ', .g_word(POOL_MIN_K), ' cohorts, it is the main endpoint. ',
+  'Otherwise it is the one with more events in the TCGA cohort, leaving out endpoints that the TCGA Clinical Data ',
+  'Resource advises caution for. This is why breast has DFS. Lower-grade glioma keeps OS because no other endpoint is recorded in ',
+  .g_word(POOL_MIN_K), ' of its cohorts.</p>'),
 
-# THE REGULON DRAWER (step 324, release 0.1.11), approved by the author 2026-11-17. The top
-# count is regulon_of()'s own default and the two-network sentence comes from guide_facts();
-# tests/test_guide_derived.R also holds Mode and Weight to app.R's .regulon_table() headers.
-'<h4 class="guide-h3">The regulon drawer</h4>',
-'<p>When the queried gene is a transcription factor in the tissue&rsquo;s network, a closed ',
-'section under the forest, &ldquo;Regulon of&rdquo; followed by the TF, shows its ',
-'regulon: how many targets ARACNe inferred, and how many of those are activated or repressed; ',
-'the ', .g_word(as.integer(formals(regulon_of)$top)), ' strongest of each; the TFs that have it ',
-'among their own targets; and a download of every target.</p>',
-'<p>Strength is the size of <b>Mode</b> times <b>Weight</b>. <b>Mode</b>, between -1 and 1, is the sign and ',
-'strength of the target&rsquo;s co-expression with the TF; <b>Weight</b> is the mutual information ',
-'ARACNe measured between them, not a 0 to 1 score. The section&rsquo;s own &ldquo;How to read ',
-'this&rdquo; says more. ', .guide_multi_net(f$multi_net), ' ARACNe infers these targets from ',
-'co-expression across tumours; activated or repressed is the direction of that co-expression, ',
-'not evidence of binding.</p>',
+.fold('Results for all TFs in each cancer type',
+  '<p>In every cancer type, all TFs in the network were tested for the main endpoint. For a TF, the line under the ',
+  'forest gives its rank in this list.</p>',
+  .guide_scan_table(f),
+  .ul(paste0('<b>q</b> is the p value adjusted for testing all TFs. Of the TFs with q &lt; ', format(GUIDE_FDR), ', at most about ',
+             format(100 * GUIDE_FDR), ' in 100 are expected to be there by chance. TFs scored in one cohort only have no q.'),
+      paste0('<b>Replicated.</b> The cohorts were split into two groups in advance. TFs found in the first group were ',
+             'tested again in the second. The column shows how many held up, of how many were found. 0 of 0 means that ',
+             'none was found in the first group, which has fewer patients than the full analysis.'),
+      'Many TF scores are correlated, so these are not counts of independent findings.')),
 
-# THE OTHER OUTPUTS OF A SINGLE QUERY (step 250). Until this step the Guide explained the HR,
-# the forest and the KM and nothing else the page shows: the tumour vs normal panel was three
-# words in "The tabs", and the five lines above the forest and the notes for a missing curve or
-# cohort had only their two-sentence hovers. The author noticed on 2026-10-20. Every statement
-# below was read off the code that produces it (R/tumor_normal.R, R/depmap.R, R/cptac.R,
-# R/step_d_immune_mediation.R, R/step_f_cna.R, mediation_is_explained() in R/plots.R), and
-# the two thresholds are interpolated from the constants the badges use, never typed.
-# tests/test_guide_derived.R holds the "breast only" claim to the scan files on disk.
-'<h4 class="guide-h3">The tumour vs normal panel</h4>',
-'<p>Beside the forest, when a selected cohort can supply it, is the one panel here that is ',
-'<b>not a survival result</b>. It asks whether the score is higher in the tumour than in the ',
-'same patient&rsquo;s own normal tissue, as context for the gene. Only the TCGA cohorts label ',
-'tumour and normal samples, and not every one has normal tissue, so it is drawn for those that ',
-'do.</p>',
-'<ul class="guide-list">',
-'<li><b>It is paired.</b> Each patient with both a tumour and a normal sample is their own ',
-'control, and the number to read is the median of those per-patient differences, with a ',
-'Wilcoxon signed-rank p. The two boxes are for looking.</li>',
-'<li><b>One unit is one SD of that cohort&rsquo;s tumours</b>, the same unit as the ',
-'&ldquo;per SD&rdquo; in the HR, so the panel and the forest can be read side by side. For mRNA ',
-'the panel also gives a fold change, computed from TPM rather than from the plotted values, ',
-'because one SD is a different amount of change for a tightly regulated gene than for a ',
-'variable one.</li>',
-'<li><b>Only solid-tissue normals are used.</b> Blood-derived normal samples are a different ',
-'tissue and are left out.</li>',
-'<li>When no selected cohort can supply a pair, the panel is absent and its section says why: a ',
-'cohort that does not label tumour and normal, or one that does not measure the gene.</li>',
-'</ul>',
+'<h3 class="guide-h2">What a result does not show</h3>',
+.ul('An association with survival does not show that the gene causes the outcome, or that a treatment will work.',
+    paste0('If you try many genes, some will look significant by chance. For a TF, use the q value in the line under ',
+           'the forest, which allows for all TFs tested.'),
+    'TF targets are inferred from expression data. They are not proof that the TF binds those genes.',
+    'OMICohort is for research, not for clinical decisions.'),
 
-# REWRITTEN IN STEP 252 at the author's request: the heading read as informal and the text as
-# mechanical. Same facts, same interpolated thresholds; the internal step letters (D, E, F)
-# are gone, since a reader has no way to know what they refer to.
-'<h4 class="guide-h3">Annotations above the forest plot</h4>',
-'<p>Above the forest plot, up to four short annotations add evidence about the gene from ',
-'outside the survival cohorts. They are looked up, not computed for the query, and none of ',
-'them changes the hazard ratio below them. ',
-'All except the DepMap annotation are <b>breast only</b>, because the protein cohort and the ',
-'copy-number analysis they come from were run for breast cancer.</p>',
-'<ul class="guide-list">',
-'<li><b>DepMap essentiality.</b> Flags a gene whose knockout stops growth in nearly every ',
-'cancer cell line, which DepMap calls &ldquo;common essential&rdquo;; the line names the release. ',
-'Such a gene is a poor selective drug target. The flag comes from cell lines and says nothing ',
-'about whether the gene&rsquo;s hazard ratio is real.</li>',
-'<li><b>CPTAC protein detection.</b> In how many tumours of CPTAC-BRCA, an independent breast ',
-'cohort measured by mass spectrometry, the protein was detected. A low count means the protein ',
-'is hard to measure by this method, not that patients lack it.</li>',
-'<li><b>CPTAC protein agreement.</b> For a TF, how closely the score you queried follows the ',
-'TF&rsquo;s own measured protein across the CPTAC tumours: its activity beside a TF activity ',
-'query, its mRNA beside an mRNA query. It is a Spearman correlation with a q value corrected ',
-'over every TF tested, and is marked when q &lt; ', format(CPTAC_AGREEMENT_ALPHA),
-' and the correlation is positive. A weak correlation does not by itself count ',
-'against the activity score, since a TF&rsquo;s activity can change without the amount of ',
-'protein changing.</li>',
-'<li><b>Copy-number adjustment.</b> For the TFs this analysis covered, whether the association ',
-'with survival holds once the model also accounts for copy number at the gene&rsquo;s own ',
-'locus. It is run on TF activity, separately for OS and DFS at the breast horizons, so it is shown only beside a TF activity query, for the endpoint selected, and names that endpoint. The annotation ',
-'reads <b>IS</b> explained only when the unadjusted association has p &lt; ',
-format(MEDIATION_ALPHA), ', the adjustment shrinks the log hazard ratio toward zero by at least ',
-format(MEDIATION_ATTENUATION_MIN), '%, and the adjusted p is above ', format(MEDIATION_ALPHA),
-'; otherwise it reads NOT. &ldquo;Explained&rdquo; means copy number carries most of the same ',
-'information about outcome. It does not show that one causes the other.</li>',
-'</ul>',
-
-'<h4 class="guide-h3">When a curve, a panel or a cohort is missing</h4>',
-'<p>Nothing is dropped silently. Each of these is stated where the result would have been:</p>',
-'<ul class="guide-list">',
-'<li><b>A cohort that did not record the endpoint</b> is not offered for it. The line under the ',
-'cohort selector names it, says what it does record, and which endpoint brings it back.</li>',
-'<li><b>A cohort that does not measure the gene</b> is named under the forest and in its KM tab, ',
-'so its absence is not read as a null result.</li>',
-'<li><b>A cohort with too few events</b>, or whose model cannot be estimated, is left out of the ',
-'pool and named with the reason.</li>',
-'<li><b>A KM curve can be withheld while the HR stands.</b> When half or more of a cohort shares ',
-'the lowest score, typically a gene that is undetected in most tumours, a median split cannot ',
-'form two groups. The HR still comes from the continuous score and still pools; the ',
-'cohort&rsquo;s KM tab says how many patients are tied.</li>',
-'</ul>',
-
-'<h4 class="guide-h3">Three things the panel tells you that are easy to miss</h4>',
-'<ul class="guide-list">',
-'<li><b>The horizon &tau;.</b> Each tissue declares a follow-up horizon and patients are ',
-'administratively censored there. Cohorts follow patients for very different lengths of time, and ',
-'without a common horizon a pooled HR partly reflects who was followed longest rather than who ',
-'did worse. The horizon in force is printed under the forest.</li>',
-'<li><b>Stratification.</b> Where a tissue declares a stratifier (breast on PAM50 subtype, glioma ',
-'on IDH status), the Cox model gives each stratum its <i>own baseline hazard</i> while sharing one ',
-'coefficient. It removes the confound of subtype composition differing between cohorts. It ',
-'assumes the effect is the same size in every stratum, which is an assumption, and it is stated ',
-'rather than hidden: the forest axis names it, and the table reports how many cohorts were ',
-'actually stratified.</li>',
-'<li><b>The rank and q-value.</b> On a VIPER query the panel also reports where that TF sits in ',
-'the genome-wide scan for the same tissue and endpoint, with a Benjamini-Hochberg q. This is ',
-'the multiplicity context: a p of 0.01 means something different when it is one test than when it ',
-'is one of ', .g_int(f$n_tf), '. The rank is looked up from the scan on disk, and only shown when ',
-'the query&rsquo;s recipe matches the scan&rsquo;s exactly. A TF the scan could score in one ',
-'cohort only is not ranked, for the reason given under Pass q above.</li>',
-'</ul>',
-
-# ---------------------------------------------------------------- caveats
-'<h3 class="guide-h2">What a hit does <i>not</i> mean</h3>',
-'<ul class="guide-list">',
-'<li><b>Prognostic is not causal, and not predictive of treatment benefit.</b> Everything here is ',
-'an association with outcome in patients who were treated in whatever way their cohort was ',
-'treated.</li>',
-'<li><b>Hit counts are inflated by correlation.</b> Regulon activities are strongly correlated ',
-'with one another, so "N regulators clear FDR" is not N independent findings. Where the tool ',
-'reports a replicated set, read its block structure: correlated programs travel together.</li>',
-'<li><b>A zero in the replicated column is usually power, not absence.</b> ',
-'&ldquo;0 of 0&rdquo; means nothing reached validation at all; &ldquo;0 of N&rdquo; would mean ',
-'N discoveries were tested and none held up. The split fixes which cohorts discover and which ',
-'validate, so a discovery arm with few events finds little regardless of what is there.</li>',
-'<li><b>Proportional hazards is an assumption and it is tested.</b> Each fit is checked, and the ',
-'panel warns when a cohort fails; the scans carry the count. A failed check means the single HR ',
-'is a time-average of an effect that changed during follow-up, not that the effect is ',
-'absent.</li>',
-'<li><b>Regulons are inferred, not measured.</b> ARACNe edges are statistical, from one cohort&rsquo;s ',
-'expression. A regulon is a good aggregate readout, not a validated target list.</li>',
-'</ul>',
-
-# ---------------------------------------------------------------- the tabs
-'<h3 class="guide-h2">The tabs</h3>',
-'<ul class="guide-list">',
-'<li><b>Single query:</b> One score, one tissue, one endpoint: forest across cohorts, ',
-'per-cohort KM, tumour-vs-normal context, and the genome-wide rank.</li>',
-'<li><b>Multiple query:</b> One score across <i>all</i> ', .g_int(f$n_types),
-' cancer types at once, as independent panels. Each panel keeps its own cohorts and its own ',
-'horizon, and they are <b>never pooled with each other</b>: a pan-cancer diamond over different ',
-'diseases would be an average of things that are not the same quantity.</li>',
-'<li><b>Multiple genes:</b> Several genes at once in one tissue, for comparison at a glance.</li>',
-'<li><b>Protein (RPPA) / Reverse-Phase Protein Array</b>: Antibody-based protein ',
-'and phospho-protein levels, measured directly rather than inferred. Kept ',
-'deliberately separate: RPPA exists for one cohort per tissue, so those results are single-cohort ',
-'and must never enter a pooled diamond.</li>',
-'</ul>',
-# Two closing lines were dropped here on 2026-08-30 (step 114), both at the user's call, and
-# both worth recording because each was carrying something:
-#   - "This page has no tab of its own..." pointed at the brand as the way back. The
-#     affordance now rests entirely on the lockup's title= tooltip, which the Guide's test
-#     asserts in its place -- weaker, and deliberately so.
-#   - "N of N tissues are at that level today" was vacuous the moment the ratio hit 7 of 7,
-#     which it has. n_scanned came off guide_facts() with it rather than being left derived
-#     for nobody.
-
-# ---------------------------------------------------------------- how it is built
-# MOVED HERE FROM R/about.R on 2026-08-30 (step 118), at the user's call, and it belongs here
-# for a reason worth keeping: on About it ended by telling the reader that the Guide explains
-# each step -- a section whose closing move is to send you elsewhere for the rest of itself is
-# a section on the wrong page. That sentence is gone; this IS the elsewhere. What it gained
-# instead is the reciprocal pointer at the end, so the two pages now refer to each other
-# rather than each carrying half of both subjects.
-'<h3 class="guide-h2">How it was built</h3>',
-'<p>Tissue-specific ARACNe networks, VIPER regulon activity per patient, per-cohort Cox ',
-'models and random-effects meta-analysis: the steps above, in the order the pipeline ',
-'runs them. The engine is R, with <code>survival</code> for the models, <code>metafor</code> ',
-'for the pooling, and Shiny for this interface.</p>',
-# NAMED WITHOUT ITS PATH since step 142. This paragraph said "the cohort registry
-# (config/cohorts.tsv)", which is true, and which means nothing to a reader who has a browser
-# and not a checkout. The POINT of the sentence survives without the filename: what matters to
-# a visitor is that one record governs the whole app and that every page derives from it, not
-# where that record sits on somebody's disk.
-'<p>One registry ships inside the tool and is the single record of which cohorts, endpoints, ',
-'horizons and stratifiers exist. Every page of this app, including every figure on this one, ',
-'reads what it states from that registry when the app starts rather than repeating it, which ',
-'is why nothing here can quietly disagree with what was actually analysed. If a cohort were ',
-'added or an endpoint dropped, this page would say so on the next start without anyone ',
-'editing it.</p>',
-# THE STORAGE LAYERS, added at step 225. Until then this project stated nowhere a reader can
-# reach that the clinical fields live in SQLite and the matrices in HDF5; everything that
-# documented it was gitignored. Two surfaces reach anybody, this paragraph and the public
-# README's "The data", and both now carry the same two sentences.
-#
-# NEITHER FORMAT IS NAMED WITH A FILE. tests/helper_no_paths.R bans `[.]h5` and `[.]db` in
-# visible text, which is the same rule the paragraph above obeys by not naming the registry,
-# and it is the right rule here too: a format is a fact about the tool, a filename is a fact
-# about somebody's disk. The file COUNT is left out for a different reason, that it moves
-# every time a cohort is registered and would start lying on its own.
-'<p>The data ships inside the tool as well, rather than being fetched when you ask for it. ',
-'The clinical and survival fields are stored as a SQLite database, so the follow-up for any ',
-'set of cohorts comes back in a single query. The expression, activity and protein matrices ',
-'are stored as HDF5, one file per cohort and per data type, so asking about one gene reads ',
-'one column rather than loading a whole matrix.</p>',
-'<p class="guide-fine">Where the data came from and on whose terms, the licence, how to ',
-'cite the tool and who built it are on the ', .tab_link("About", "About tab"), '.</p>',
-
+'<p class="guide-fine">Data sources, licence and citation are on the ', .tab_link("About", "About tab"), '.</p>',
 '</div>')
-}
 
 
 # ---- 3. the page's own styling ------------------------------------------------------
@@ -830,12 +523,12 @@ GUIDE_CSS <- local({
 /* .tab_link(): an <a> with no href, so the browser gives it neither the pointer nor the
    underline a reader looks for; the colour already comes from the page-wide `a` rule. */
 .guide-tablink { cursor: pointer; text-decoration: underline; }
-.guide-callout { border-left: 3px solid __BRAND_ORANGE__; background: __BRAND_WARM__;
-                 padding: 0.7rem 0.9rem; margin: 1rem 0; }
-.guide-steps { margin: 0.9rem 0 1.2rem 0; }
-.guide-step { display: flex; gap: 0.85rem; align-items: flex-start; margin-bottom: 0.8rem; }
-.guide-num { flex: 0 0 1.7rem; height: 1.7rem; line-height: 1.7rem; text-align: center;
-             border-radius: 50%; background: __BRAND_PURPLE__; color: #fff; font-weight: 700; }
+/* A fold: .fig-help (app.R) gives the triangle; here it takes the page's own text size. */
+.guide .guide-fold { margin: 8px 0; font-size: 1em; color: inherit; }
+.guide .guide-fold > summary { color: __BRAND_PURPLE__; font-weight: 600; font-size: 108%; }
+.guide .guide-fold[open] { border-left: 3px solid #d9cfe3; padding-left: 14px; margin-bottom: 16px; }
+.guide .guide-fold[open] > summary { margin-left: -14px; padding-left: 11px; }
+.guide .guide-fold ul { max-width: none; }
 .guide-tbl { width: 100%; border-collapse: collapse; margin: 0.8rem 0; font-size: 99%; }
 .guide-tbl th { text-align: left; border-bottom: 2px solid #ccc; padding: 0.4rem 0.55rem;
                 white-space: nowrap; }

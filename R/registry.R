@@ -196,7 +196,7 @@ cohort_endpoints <- function(cohort, registry = COHORTS) {
 # declarable, not shoppable (same reasoning as the app's fixed presets).
 #
 # ovarian OS = 48: GSE49997 stops observing anyone at 48.99 months, so 48 is the longest
-#   horizon at which all 13 OS cohorts are fully observed. (tau = 36 gives smaller p for
+#   horizon at which every OS cohort is fully observed. (tau = 36 gives smaller p for
 #   both anchors and was rejected for exactly that reason.)
 # luad OS = 73 / DFS = 99; lusc OS = 87 / DFS = 138: same rule, applied PER ENDPOINT --
 #   because a subtype's OS and DFS pools observe genuinely different windows and are
@@ -207,8 +207,10 @@ cohort_endpoints <- function(cohort, registry = COHORTS) {
 #   (GSE8894_LUSC). Each tau is floored to its own pool's shortest, so every pooled HR --
 #   whichever endpoint -- sits on a fully-observed estimand with no cohort truncated below
 #   tau. The panels are frozen, so a short-window cohort cannot be dropped to lengthen tau.
-# coad OS = 142 / DFS = 103: same per-endpoint rule. Shortest windows, per pool:
-#   OS 142.55 (GSE17538), DFS 103.06 (GSE37892). The two pools are DISJOINT in a way the
+# coad OS = 142 / DFS = 142: same per-endpoint rule. Shortest windows, per pool:
+#   OS 142.55 (GSE17538), DFS 142.55 (GSE14333). DFS was 103 until GSE37892, whose window
+#   ended at 103.06, left the pool because its patients are in GSE39582 (step 367,
+#   config/excluded_samples.tsv); the rule then gives 142. The two pools are DISJOINT in a way the
 #   other tissues' are not -- GSE14333 and GSE17538 share 131 patients and are deliberately
 #   assigned to different endpoints so neither pool contains a patient twice (see
 #   scripts/colon_panel_lib.R) -- which is precisely why colon's taus must be derived per
@@ -261,7 +263,7 @@ PANEL_HORIZONS <- list(
   ovarian = c(OS = 48),
   luad    = c(OS = 73, DFS = 99),
   lusc    = c(OS = 87, DFS = 138),
-  coad    = c(OS = 142, DFS = 103),
+  coad    = c(OS = 142, DFS = 142),
   gbm     = c(OS = 40),
   lgg     = c(OS = 94, DFS = 80)
 )
@@ -287,7 +289,7 @@ endpoints_of <- function(cancer_type, registry = COHORTS)
 # defaults its tau to. Since release 0.1.8 (review item G18) it is stated as a RULE, and
 # tests/test_registry_endpoints.R derives all seven from it and fails if this constant
 # disagrees:
-#   1. If exactly one endpoint reaches POOL_MIN_K (5) cohorts, the conventional minimum for
+#   1. If exactly one endpoint reaches POOL_MIN_K (5) cohorts, a practical minimum for
 #      random-effects meta-analysis, it is primary: OS in ovarian, gbm, lusc and lgg.
 #   2. Otherwise an endpoint the TCGA Pan-Cancer Clinical Data Resource advises caution with
 #      is set aside (Liu et al. 2018, Table 3: OS in TCGA-BRCA needs longer follow-up), and
@@ -358,7 +360,7 @@ regulon_paths_for <- function(cancer_type, registry = COHORTS) {
   p[file.exists(p)]
 }
 
-# ---- the regulon drawer (release 0.1.11, item 4) -------------------------------------------
+# ---- the regulon section (release 0.1.11, item 4) -------------------------------------------
 #
 # What the drawer under a queried TF shows, as data; app.R only lays it out. The networks are
 # exactly the ones behind the tissue's VIPER scores: breast's three cohorts are scored by
@@ -374,9 +376,7 @@ NETWORK_LABEL <- c(tcga_brca = "TCGA-BRCA", scanb = "SCAN-B", tcga_ov = "TCGA-OV
                    tcga_luad = "TCGA-LUAD", tcga_lusc = "TCGA-LUSC", tcga_coad = "TCGA-COAD",
                    tcga_gbm = "TCGA-GBM", tcga_lgg = "TCGA-LGG")
 
-REGULON_NOTE <- paste(
-  "ARACNe infers these targets from co-expression across tumours; activated or repressed is",
-  "the direction of that co-expression, not evidence of binding or of an experiment.")
+REGULON_NOTE <- "Inferred from co-expression across tumours, not evidence of binding."
 
 # The network directories behind a tissue's VIPER scores (the ones on disk), in registry order.
 regulon_networks_for <- function(cancer_type, registry = COHORTS)
@@ -426,10 +426,6 @@ regulon_of <- function(tf, cancer_type, registry = COHORTS, top = 10L) {
   list(tf = tf, cancer_type = cancer_type, networks = nets, absent_from = absent)
 }
 
-regulon_summary_line <- function(net, tf)
-  sprintf("Regulon of %s in the %s network: %d inferred targets, %d activated, %d repressed.",
-          tf, net$label, net$n, net$n_act, net$n_rep)
-
 # Every target of every network shown, one row each; `network` names the network on each row.
 regulon_csv <- function(rg) {
   out <- do.call(rbind, lapply(rg$networks, function(net)
@@ -444,27 +440,28 @@ regulon_csv_name <- function(rg)
   sprintf("regulon_%s_%s_%s.csv", gsub("[^A-Za-z0-9._-]+", "_", rg$tf), rg$cancer_type,
           paste(names(rg$networks), collapse = "_"))
 
-# Every sentence the drawer prints, worded here so tests/test_regulon_drawer.R can hold them
-# (app.R only lays them out). `integrated` is NULL for a tissue scored with one network.
+# How many there are, and how many of them the column shows.
+.regulon_count <- function(n, what, top) {
+  if (n == 0) return(sprintf("No %ss", what))
+  if (n == 1) return(sprintf("1 %s", what))
+  sprintf("%d %ss%s", n, what, if (n > top) sprintf(", the %d strongest shown", top) else "")
+}
+
+# Every sentence the regulon section prints, worded here so tests/test_regulon_drawer.R can hold
+# them (app.R only lays them out). `integrated` is NULL for a tissue scored with one network.
 regulon_sentences <- function(rg, top = 10L) {
   tf <- rg$tf
-  dirs <- c(names(rg$networks), rg$absent_from)
-  labs <- unname(NETWORK_LABEL[dirs])
-  nets <- lapply(rg$networks, function(net) {
-    n <- net$n_regulators
-    # "other" (step 327, the author's wording): `tf` itself is never counted.
-    reg <- if (n == 0) sprintf("No other TF in the %s network has %s among its inferred targets.", net$label, tf)
-           else if (n == 1) sprintf("1 other TF in the %s network has %s among its inferred targets.", net$label, tf)
-           else sprintf("%d other TFs in the %s network have %s among their inferred targets%s.", n, net$label, tf,
-                        if (n > top) sprintf("; the %d strongest are shown", top) else "")
-    list(summary = regulon_summary_line(net, tf), regulators = reg)
-  })
+  n_net <- length(rg$networks) + length(rg$absent_from)
   list(title = sprintf("Regulon of %s", tf),
-       integrated = if (length(dirs) > 1)
-         sprintf("%s VIPER scores combine the %s networks (metaVIPER), so each regulon is shown.",
-                 cancer_label_of(rg$cancer_type),
-                 paste(c(paste(labs[-length(labs)], collapse = ", "), labs[length(labs)]), collapse = " and ")),
-       networks = nets,
+       integrated = if (n_net > 1)
+         sprintf("%s activity scores combine %s networks.", cancer_label_of(rg$cancer_type),
+                 if (n_net == 2L) "both" else "all"),
+       heads = c(act = sprintf("Activated by %s", tf), rep = sprintf("Repressed by %s", tf),
+                 reg = sprintf("TFs that target %s", tf)),
+       networks = lapply(rg$networks, function(net)
+         c(act = .regulon_count(net$n_act, "target", top),
+           rep = .regulon_count(net$n_rep, "target", top),
+           reg = .regulon_count(net$n_regulators, "TF", top))),
        absent = vapply(rg$absent_from, function(d)
          sprintf("%s is not a regulator in the %s network.", tf, NETWORK_LABEL[[d]]), character(1),
          USE.NAMES = FALSE),

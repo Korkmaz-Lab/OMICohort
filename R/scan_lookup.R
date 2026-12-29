@@ -158,18 +158,18 @@ scan_rank_lookup <- function(feature, kind, cohorts, max_followup, adjust_strata
 # sentences that say why there is no rank ("...so no rank is shown"), and one explanation
 # stretched over six different messages would be wrong in five of them.
 SCAN_RANK_INFO <- paste(
-  "q is the p-value adjusted for testing every TF in the scan, so it says how surprising",
-  "this rank is genome-wide. It is against the tissue's whole scan, not against your query.")
+  "q is the p value adjusted for testing every TF in this cancer type.",
+  "When you look at many TFs, use q instead of p; below 0.05 counts as significant.")
 
 # Render a lookup result as one short line for the Query tab. Returns
 # list(text, tone, info) with tone in {hit, miss, na} and info NULL unless there is a rank,
 # or NULL when there is nothing worth saying.
 format_scan_rank <- function(res) {
   # "PAM50-adjusted" was hardcoded here too -- see the note in scan_rank_lookup(). The
-  # adjective now names whatever the registry actually declares, and falls back to a bare
-  # "adjusted" if the variable is unknown, which is vague but never WRONG.
-  .adj <- function(res) if (is.null(res$strat_var) || is.na(res$strat_var)) "adjusted"
-                        else paste0(toupper(res$strat_var), "-adjusted")
+  # phrase now names whatever the registry actually declares, and falls back to a bare
+  # "stratified" if the variable is unknown, which is vague but never WRONG.
+  .adj <- function(res) if (is.null(res$strat_var) || is.na(res$strat_var)) ", stratified"
+                        else paste0(", stratified by ", toupper(res$strat_var))
   # The DISPLAY label, never res$cancer_type: that field is the registry slug and this is a
   # sentence a visitor reads. Guarded rather than defaulted, because a result assembled by
   # hand (a test fixture, a future caller) would otherwise fall back to the slug in silence,
@@ -178,28 +178,26 @@ format_scan_rank <- function(res) {
     stop("format_scan_rank(): this result carries no cancer_label. Build it with ",
          "scan_rank_lookup(), which requires one; the raw cancer_type is a registry slug ",
          "and must not reach a reader.")
-  scan_lbl <- sprintf("%s %s %s scan", res$cancer_label, toupper(res$endpoint),
-                      if (isTRUE(res$stratified)) .adj(res) else "marginal")
+  scan_lbl <- paste0(res$cancer_label, " ", toupper(res$endpoint),
+                     if (isTRUE(res$stratified)) .adj(res))
   if (identical(res$status, "ok")) {
-    txt <- sprintf("%s ranks %s of %d TFs by p in the %s (VIPER activity); BH q = %s, %s",
+    txt <- sprintf("%s ranks %s of %d TFs by p value for %s (q = %s, %s after adjusting for all TFs).",
                    res$feature, .ordinal(res$rank), res$n, scan_lbl, signif(res$q, 2),
-                   if (isTRUE(res$clears_fdr)) "clears FDR<0.05." else "does not clear FDR<0.05.")
+                   if (isTRUE(res$clears_fdr)) "significant" else "not significant")
     if (!isTRUE(res$pool_ci_identified))
       txt <- paste0(txt, sprintf(
-        " (τ² not identified at k=%s, so the ranking rests on the pooling rule.)", res$k))
+        " Only %s cohorts were combined, so the ranking is uncertain.", res$k))
     return(list(text = txt, tone = if (isTRUE(res$clears_fdr)) "hit" else "miss",
                 info = SCAN_RANK_INFO))
   }
   msg <- switch(res$status,
-    kind    = "Genome-wide rank applies to VIPER-activity queries only (the scan ranks VIPER activity), so it is not shown here.",
-    no_scan = sprintf("No%s genome-wide scan exists for %s %s, so no rank is shown.",
-                      if (isTRUE(res$stratified)) paste0(" ", .adj(res)) else "",
-                      res$cancer_label, toupper(res$endpoint)),
-    cohorts = "Genome-wide rank applies only to the full-cohort tissue scan; your cohort selection differs, so no rank is shown.",
-    horizon = "Genome-wide rank applies only at the scan's follow-up horizon; your horizon differs, so no rank is shown.",
-    one_cohort = sprintf("%s was scored in one cohort only in the %s, so it is not pooled, has no q and is not ranked against the pooled regulators.",
+    kind    = "Ranks are available for TF activity only.",
+    no_scan = sprintf("No rank is available for %s.", scan_lbl),
+    cohorts = "The rank is shown only when all cohorts are selected.",
+    horizon = "The rank is shown only at the default follow-up.",
+    one_cohort = sprintf("%s was scored in one cohort only for %s, so it has no q value and no rank.",
                          res$feature, scan_lbl),
-    not_found = sprintf("%s was not retained in the %s (too few events, or below VIPER's minimum regulon size in every cohort), so it has no genome-wide rank.",
+    not_found = sprintf("%s has no rank for %s, because it had too few events or too few target genes in every cohort.",
                         res$feature, scan_lbl),
     NULL)
   if (is.null(msg)) return(NULL)

@@ -104,47 +104,31 @@ ABOUT_FAMILY_ORDER <- c("TCGA", "METABRIC", "SCAN-B", "CGGA", "curatedOvarianDat
 # does not put one on a series and inventing one here would be worse than saying less.
 ABOUT_TERMS <- list(
   "TCGA" = paste(
-    "The Cancer Genome Atlas, distributed by the NCI Genomic Data Commons. The expression,",
-    "copy number, protein and clinical measurements shown here all come from the open tier,",
-    "which anyone can download from the Genomic Data Commons without an account. The",
-    "individually identifying tiers, holding germline variants and SNP genotypes, sit behind a",
-    "separate authorization and are not used here. Open TCGA data may be reused and passed on",
-    "freely. If a TCGA cohort carries a result into work you publish, the programme asks that",
-    "you acknowledge the TCGA Research Network."),
+    "The Cancer Genome Atlas, from the open tier of the NCI Genomic Data Commons. The data may",
+    "be reused and passed on freely. If you publish a result from a TCGA cohort, acknowledge the",
+    "TCGA Research Network and cite Weinstein et al., Nature Genetics 2013. The survival data are",
+    "from the TCGA Pan-Cancer Clinical Data Resource (Liu et al., Cell 2018)."),
   "METABRIC" = paste(
-    "Molecular Taxonomy of Breast Cancer International Consortium. The expression, copy number",
-    "and clinical measurements shown here are the processed public release distributed by",
-    "cBioPortal, which anyone can download without an account. METABRIC's raw sequencing and",
-    "its SNP genotypes sit separately at the European Genome-phenome Archive and are not used",
-    "here. cBioPortal releases this dataset under the Open Database License (ODbL), so you may",
-    "reuse and pass it on provided you credit the source and place any dataset you derive from",
-    "it under the same licence. Cite the three papers cBioPortal's study record cites: Curtis",
-    "et al., Nature 2012, Pereira et al., Nature Communications 2016 and Rueda et al., Nature",
-    "2019, the source of the relapse-free survival used here."),
+    "The public release of the Molecular Taxonomy of Breast Cancer International Consortium,",
+    "distributed by cBioPortal under the Open Database License (ODbL). You may reuse it if you",
+    "credit the source and share any dataset you derive from it under the same licence. Cite",
+    "Curtis et al., Nature 2012, Pereira et al., Nature Communications 2016 and Rueda et al.,",
+    "Nature 2019, the source of the relapse-free survival used here."),
   "SCAN-B" = paste(
-    "Sweden Cancerome Analysis Network: Breast, a population-based Swedish cohort released",
-    "through the Gene Expression Omnibus as accession GSE96058, which anyone can download from",
-    "GEO without an account. The release carries genome-wide expression and de-identified",
-    "clinical annotation, with no genotypes and no raw sequence reads. GEO leaves the terms to",
-    "the submitters, and what they ask for is credit: cite the SCAN-B data release and its",
-    "accession rather than this tool."),
+    "The Sweden Cancerome Analysis Network: Breast, a population-based Swedish cohort from the Gene",
+    "Expression Omnibus (GEO). Cite Saal et al., Genome Medicine 2015 and Brueffer et al., JCO",
+    "Precision Oncology 2018, with the accession GSE96058."),
   "CGGA" = paste(
-    "Chinese Glioma Genome Atlas, released through the CGGA portal, which serves its expression",
-    "matrices and de-identified clinical tables to anyone without an account. CGGA released its",
-    "gliomas in three batches, two sequenced and one on arrays, and they are never merged here",
-    "because pooling runs from different platforms would hide the difference: the cohorts listed",
-    "below are those batches split again by tumour type. Cite CGGA when a glioma result rests",
-    "on it."),
+    "The Chinese Glioma Genome Atlas, from the CGGA portal. CGGA released three batches, two",
+    "sequenced and one on arrays; they are kept separate here and split by tumour type. Cite",
+    "Zhao et al., Genomics, Proteomics & Bioinformatics 2021."),
   "curatedOvarianData" = paste(
-    "The Bioconductor curatedOvarianData package, which brings published ovarian series together",
-    "under one clinical schema. The package is open source under the Artistic-2.0 licence and",
-    "installs from Bioconductor without an account, but the series inside it each keep their own",
-    "terms and their own citation: cite the series a result rests on, not the package alone."),
+    "Published ovarian cancer series, from the Bioconductor package curatedOvarianData",
+    "(Artistic-2.0 licence). Each series keeps its own terms and citation, so cite the series you",
+    "used as well as the package (Ganzfried et al., Database 2013)."),
   "GEO series" = paste(
-    "Individual Gene Expression Omnibus series, listed by accession below, which anyone can",
-    "download from GEO without an account. Each was assembled and deposited by its own",
-    "submitters, who released de-identified expression and clinical annotation and ask to be",
-    "credited by accession: cite the accession when a result rests on that series."))
+    "Individual series from the Gene Expression Omnibus (GEO; Edgar et al., Nucleic Acids Research",
+    "2002). Cite the accession of each series you used."))
 
 
 # ---- 2. the people, the citation, the licence ----------------------------------------
@@ -224,10 +208,11 @@ ABOUT_PEOPLE <- list(
   # the file twice, which is how one of two copies gets corrected. The order within a member
   # follows the list's numbering.
   members     = list(
-    list(name = "Assist. Prof. Gozde Korkmaz", role = "Principal Investigator",
-         affil = c(2L, 3L, 4L)),
+    # The order is the author's (step 377), and the same as in CITATION.cff.
     list(name = "Arda Burak Karagöz",             role = "Development & Analysis",
-         affil = c(1L, 2L, 4L))
+         affil = c(1L, 2L, 4L)),
+    list(name = "Assist. Prof. Gozde Korkmaz", role = "Principal Investigator",
+         affil = c(2L, 3L, 4L))
   )
 )
 
@@ -407,7 +392,7 @@ ABOUT_SECTIONS <- c("How to cite", "People", "Licence and data terms")
 # unchanged; minor when the app gains or loses a capability; and if a released estimate ever
 # MOVES, that is not a version bump on its own, it is a BUILD_LOG entry saying which anchors
 # moved and why, with the version following from that.
-ABOUT_VERSION <- "0.1.11"
+ABOUT_VERSION <- "0.2.0"
 
 # No paper yet (confirmed 2026-08-30). While `doi` is empty the page renders the "not yet
 # published" form; filling `doi` in switches it to a formal citation block and nothing else
@@ -477,37 +462,30 @@ ABOUT_LICENSE <- list(
 # citation, because a reader does not cite the library that downloaded a file.
 ABOUT_METHODS <- list(
   list(name = "ARACNe-AP", pkg = "",
-       role = paste("reconstructed the regulatory networks, one per tissue, by measuring",
-                    "which genes move together across the tumours of that tissue. A network",
-                    "is what makes a regulon query possible at all."),
+       role = "inferred the target genes of each transcription factor from the tumours of each tissue.",
        cite = paste("Lachmann A, Giorgi FM, Lopez G, Califano A (2016). ARACNe-AP: gene",
                     "network reverse engineering through adaptive partitioning inference of",
                     "mutual information. Bioinformatics 32(14), 2233-2235.",
                     "doi:10.1093/bioinformatics/btw216")),
   list(name = "VIPER", pkg = "viper",
-       role = paste("turns one of those networks and one patient's expression into a single",
-                    "activity score for a transcription factor. That score, not the factor's",
-                    "own mRNA level, is what a regulon query is fitted on."),
+       role = paste("computed the activity score of each transcription factor in each patient. In breast,",
+                    "its metaVIPER method (Ding et al., Nature Communications 2018) combines the two",
+                    "networks."),
        cite = paste("Alvarez MJ, Shen Y, Giorgi FM, Lachmann A, Ding BB, Ye BH, Califano A",
                     "(2016). Functional characterization of somatic mutations in cancer using",
                     "network-based inference of protein activity. Nature Genetics 48(8),",
                     "838-847. doi:10.1038/ng.3593")),
   list(name = "DESeq2", pkg = "DESeq2",
-       role = paste("put the RNA sequencing cohorts on a comparable scale with its",
-                    "variance stabilizing transform, before any score was computed from",
-                    "them. Every expression value shown for those cohorts passed through it."),
+       role = "stabilized the variance of the TCGA RNA sequencing counts.",
        cite = paste("Love MI, Huber W, Anders S (2014). Moderated estimation of fold change",
                     "and dispersion for RNA-seq data with DESeq2. Genome Biology 15, 550.",
                     "doi:10.1186/s13059-014-0550-8")),
   list(name = "survival", pkg = "survival",
-       role = paste("fits the Cox model inside each cohort, which is where every hazard ratio",
-                    "is estimated, and draws the survival curves."),
+       role = "fits the Cox model in each cohort and draws the survival curves.",
        cite = paste("Therneau TM, Grambsch PM (2000). Modeling Survival Data: Extending the",
                     "Cox Model. Springer, New York.")),
   list(name = "metafor", pkg = "metafor",
-       role = paste("combines those per-cohort estimates into the pooled one, and reports how",
-                    "much they disagreed. The pooled hazard ratio and its heterogeneity both",
-                    "come from here."),
+       role = "combines the results of the cohorts and measures how much they disagree.",
        cite = paste("Viechtbauer W (2010). Conducting meta-analyses in R with the metafor",
                     "package. Journal of Statistical Software 36(3), 1-48.",
                     "doi:10.18637/jss.v036.i03")))
@@ -650,47 +628,34 @@ about_facts <- function(registry = COHORTS) {
            ', ', .g_esc(.about_lic_short(d$License)), '</li>')
   }, character(1))
   paste0(
-    '<h4 class="guide-h3">Software and methods</h4>',
-    '<p>OMICohort is an assembly of <b>published methods</b> and <b>open source software</b>. ',
-    'The five below are not implementation details: their output is what you are reading. If a ',
-    'result here carries into your own work, cite the method it rests on as well as the cohorts ',
-    'it was measured in.</p>',
-    '<ul class="guide-list">', paste(items, collapse = ""), '</ul>',
-    '<p>The application you are using runs on <b>R</b> and the packages below, at the versions ',
-    'and licences this instance actually has. All are free software, and each states its own ',
-    'preferred citation.</p>',
-    '<ul class="guide-list guide-fine">', paste(rt, collapse = ""), '</ul>',
-    '<p class="guide-fine">The cohorts were fetched and assembled with further open source ',
-    'packages, chiefly <code>TCGAbiolinks</code> and <code>GEOquery</code> for retrieval and ',
-    "Bioconductor's human gene and Affymetrix array annotation packages for resolving probes to ",
-    'gene symbols. They moved and mapped the data rather than analysing it, which is why they ',
-    'are named here rather than listed above.</p>')
+    .fold('Software and methods',
+      '<p>These five produce the numbers you see. Cite the ones behind the results you publish.</p>',
+      '<ul class="guide-list">', paste(items, collapse = ""), '</ul>',
+      '<p>The app itself runs on <b>R</b> with these packages:</p>',
+      '<ul class="guide-list guide-fine">', paste(rt, collapse = ""), '</ul>',
+      '<p class="guide-fine">The data were downloaded and prepared mainly with ',
+      '<code>TCGAbiolinks</code> (Colaprico <i>et al.</i>, Nucleic Acids Research 2016), ',
+      '<code>GEOquery</code> and the Bioconductor annotation packages.</p>'))
 }
 
 about_html <- function(f, people = ABOUT_PEOPLE, citation = ABOUT_CITATION,
                        license = ABOUT_LICENSE, logos = ABOUT_LOGOS,
                        thanks = ABOUT_THANKS) {
   cite <- if (nzchar(citation$doi))
-    paste0('<p>If OMICohort contributed to your work, please cite it: <code>',
-           .g_esc(citation$doi), '</code>.</p>')
+    paste0('<p>If you use OMICohort in your work, please cite <code>', .g_esc(citation$doi),
+           '</code>, and the cohorts you used.</p>')
   else
-    paste0('<p><b>There is no paper yet.</b> Until there is, cite OMICohort by name along ',
-           'with the lab and the year you used it. Please cite the <b>data sources</b> below ',
-           'separately: they carry their own requirements, and this tool does not stand in ',
-           'for them. When a paper exists this section becomes a formal citation and nothing ',
-           'else on the page changes.</p>')
+    paste0('<p><b>There is no paper yet.</b> For now, please cite OMICohort by name, with the ',
+           'lab and the year you used it. Please also cite the cohorts you used; they are listed ',
+           'at the end of this page.</p>')
 
   paste0(
 '<div class="guide">',
 '<h2 class="guide-h1">About OMICohort</h2>',
-# The lead says what is NOT here as well as what is. Since step 118 the method left this page
-# for the Guide, and a reader who arrives on About looking for it needs to be sent one click
-# away rather than concluding the tool does not document it.
-'<p class="guide-lead">A survival-analysis tool for cancer genomics across <b>',
-.g_int(f$n_cohorts), ' public cohorts</b> in <b>', .g_int(f$n_types),
-' cancer types</b>. This page records who built it, how to cite it, and the terms the code ',
-'and the data carry. <b>How the numbers are produced</b> is on the ',
-.tab_link("Guide", "Guide tab"), '.</p>',
+'<p class="guide-lead">OMICohort shows how genes relate to patient survival in <b>',
+.g_int(f$n_cohorts), ' public cohorts</b> from <b>', .g_int(f$n_types),
+' cancer types</b>. The ', .tab_link("Guide", "Guide tab"), ' explains how to use it and how the ',
+'numbers are produced.</p>',
 
 '<h3 class="guide-h2">How to cite</h3>', cite,
 
@@ -699,138 +664,50 @@ about_html <- function(f, people = ABOUT_PEOPLE, citation = ABOUT_CITATION,
 .about_logos(logos),
 .about_thanks(thanks),
 
-# ONE section, TWO obligations, and the sub-headings are what keep them from reading as one
-# (step 118, at the user's call). Merging them entirely was the alternative and was not taken:
-# the licence points outward -- what this tool grants a reader -- and the source terms point
-# inward -- what a reader owes the people whose patients these were. The third licence bullet
-# is exactly the seam, and it only makes sense if the two halves are still distinguishable.
 '<h3 class="guide-h2">Licence and data terms</h3>',
-#'<p>Two different obligations, kept under one heading because a reader looking for either ',
-#'should find both. The <b>licence</b> is what this tool grants you. The <b>source terms</b> ',
-#'are what you owe the people whose data it was; nothing in the licence below alters them.</p>',
-
-# The REASONING for GPL-3 (metafor is GPL >= 2 and is the pooling engine, so every reported
-# result passes through it) deliberately does NOT appear on the page any more -- step 121. A
-# visitor needs to know what the licence lets them do; why it was picked is a maintainer's
-# question and lives in SUMMARY.md and in tests/test_about_derived.R section 4, which still
-# holds metafor to being a hard Import.
-'<h4 class="guide-h3">Licence</h4>',
+'<p><b>OMICohort is for research.</b> Nothing here is a diagnosis, a prognosis for a patient or a ',
+'basis for a clinical decision. The results are associations in groups of patients from ',
+'observational studies.</p>',
 '<ul class="guide-list">',
-'<li><b>The code:</b> ', .g_esc(license$code), '. You may use, modify and redistribute it, ',
-'including for commercial purposes, provided anything you distribute stays under the same ',
-'licence.</li>',
-'<li><b>This documentation, and the figures on these pages:</b> ', .g_esc(license$docs),
-'. Reuse them freely with credit.</li>',
-'<li><b>The data is covered by neither.</b> The cohorts below were produced by other groups, ',
-'who set their own terms; nothing in the licences above changes what you owe them. Those ',
-'terms are listed for each source.</li>',
+'<li><b>Code:</b> ', .g_esc(license$code), '. You may use, change and share it, also commercially, ',
+'if you share it under the same licence.</li>',
+'<li><b>Text and figures of these pages:</b> ', .g_esc(license$docs), '. You may reuse them with ',
+'credit.</li>',
+'<li><b>Data:</b> the cohorts were produced by other groups, who set their own terms. The licences ',
+'above do not cover them.</li>',
 '</ul>',
+'<p>All cohorts are public and de-identified. OMICohort shows <b>summary statistics only</b>; no ',
+'patient records are shown or can be downloaded.</p>',
 
-# ---- item 9, the three disclosures this page had never made -------------------------------
-# NONE OF THIS EXISTED ANYWHERE IN THE APP before step 227, which was checked rather than
-# assumed: neither page carried a research-use statement, a re-identification clause, or a
-# sentence telling a reader what to cite when they publish. The licence bullets above say what
-# this project grants; the credit list below says who produced each cohort. Between those two
-# there was nothing saying what the tool is FOR, and a survival curve with a p value beside it
-# is exactly the kind of output a reader can mistake for a clinical statement.
-'<h4 class="guide-h3">What this tool is for, and what it is not</h4>',
-'<p>OMICohort is a <b>research instrument</b>. Nothing on these pages is a diagnosis, a ',
-'prognosis for any individual, or a basis for a clinical decision. Every number here is an ',
-'association measured across groups of patients in observational studies, where treatment was ',
-'not controlled and the cohorts were assembled to answer other questions.</p>',
-'<p>Every cohort comes from a release its producers made publicly available, and <b>no ',
-'controlled-access data is redistributed</b> through this tool. Nothing here identifies a ',
-'participant, no attempt is made to link a sample back to a person, and the tool offers no ',
-'route by which that could be done.</p>',
-'<p>If you publish from it, cite the cohorts you used, and the reference data below whose ',
-'licences make attribution a condition rather than a courtesy. The licences on the code and on ',
-'these pages do not extend to any of that, and this project cannot grant rights it was not ',
-'given.</p>',
+.fold('The cohorts and their terms',
+  .about_sources(f),
+  '<p>The normal tissue in the tumour vs normal panel comes from the same patients and the same ',
+  'studies as the tumours, under the same terms.</p>',
+  '<p>The groups used for stratification were taken from published sources. PAM50 subtypes: Berger ',
+  '<i>et al.</i>, Cancer Cell 2018 for TCGA, the GEO record for SCAN-B and the cBioPortal record for ',
+  'METABRIC. IDH status: Ceccarelli <i>et al.</i>, Cell 2016 for TCGA, Zhao <i>et al.</i> 2021 for ',
+  'CGGA, Erdem-Eraslan <i>et al.</i>, Journal of Clinical Oncology 2013 for GSE43107 and Gao ',
+  '<i>et al.</i>, European Journal of Cancer 2018 for GSE107850.</p>'),
 
-'<h4 class="guide-h3">Data sources and their terms</h4>',
-# Stated POSITIVELY and only positively, which is a constraint and not a style note: this
-# sentence is held by tests/test_about_derived.R section 7b, which reads the rendered page for
-# claims that a source needed credentials. Phrase the correction as a denial -- "none of these
-# required a data access committee" -- and it contains the very words the guard looks for, so
-# the guard either fires on correct text or has to learn to parse negation. Say what is true
-# instead. (The draft written in step 120 made exactly that mistake, and named `scripts/` at
-# the reader as well, which is the step-121 fault: see the audience rule above ABOUT_TERMS.)
-'<p>Every cohort below is <b>publicly available</b>, and each one was produced by a study ',
-'that should be cited in its own right. OMICohort shows <b>summary statistics only</b> ',
-'(hazard ratios, confidence intervals and survival curves) and <b>no patient-level ',
-'records are shown or downloadable</b>. The list is exactly the set of cohorts this ',
-'tool analyses.</p>',
-# ADDED 2026-09-04 (step 141), answering the question the paragraph above leaves open. The
-# page said the cohorts are public and asked the reader to cite them; it never said what form
-# of each dataset is in use, nor what the reader is permitted to do with one. Both matter to
-# somebody deciding whether they can build on a result here, and the second is the half a
-# credit list structurally cannot carry: an obligation stated without the matching permission
-# reads as a restriction that was never imposed.
-'<p>Each cohort is used in the form its producers chose to publish: processed, ',
-'<b>de-identified</b> measurements of tumours, with no genotypes and no raw sequence. Where a ',
-'release states a licence, the entry below names it and says what it lets you do, so that a ',
-'cohort here can be reused on the same terms it reached us on.</p>',
-
-# THE NORMAL TISSUE, added at step 227 because the page had never mentioned it. The Guide named
-# "tumour-vs-normal context" once, in its list of tabs, and returned to it nowhere; this page,
-# whose job is to say where the data came from and on whose terms, did not say it existed. A
-# reader who meets the panel in the app and then comes here to check its provenance found a
-# cohort list that appears to be entirely tumours.
-#
-# THE CLAIM IS CHECKABLE, not reassuring boilerplate: R/tumor_normal.R takes the normals out of
-# the same per-cohort files the survival path reads, matched to the tumour by the patient's own
-# barcode. There is no separate normal cohort anywhere in this project to confuse it with.
-'<p>The <b>tumour versus normal</b> panel adds no new source. Where a cohort includes ',
-'normal-adjacent tissue, that tissue was collected from the same patients as the tumours and ',
-'released by the same study, and it reaches this tool inside the same per-cohort files as the ',
-'tumour measurements beside it. It is the only normal tissue OMICohort holds. Nothing here was ',
-'drawn from a separate reference set of healthy donors, and no cohort contributes normal ',
-'tissue to another cohort&rsquo;s comparison. Because it arrives as part of the cohort, it is ',
-'covered by that cohort&rsquo;s entry below rather than by terms of its own, and a cohort ',
-'published without normal-adjacent samples does not offer the panel at all.</p>',
-
-.about_sources(f),
-
-# ---- reference data --------------------------------------------------------------------
-# NOT part of .about_sources(f), and that separation is load-bearing. The paragraph above
-# ends "the list is exactly the set of cohorts this tool analyses", and ABOUT_TERMS is held
-# to the registry in both directions by tests/test_about_derived.R -- a source described
-# there that no cohort uses is an error. DepMap and the Firehose RPPA release are neither
-# cohorts nor optional: DepMap ships under CC BY 4.0, which makes crediting it an OBLIGATION
-# the page was silently failing to meet, and the Firehose release states its own citation.
-# So they get their own block, after the cohorts, with the reason they are separate said out
-# loud rather than left for the reader to infer from an odd-looking entry in a cohort list.
-#
-# The DepMap strings are the CONSTANTS from R/depmap.R, never retyped. The badge beside a
-# gene and the credit on this page name one release or they are a bug; step 122 found that
-# exact drift between the release constant and the staged files and closed it with a test.
-# Section 9 there now holds this block to every staged input that declares an obligation.
-'<h4 class="guide-h3">Reference data</h4>',
-'<p>Two of the inputs behind these pages are <b>not patient cohorts</b>. They describe genes ',
-'and proteins rather than people, they carry no survival information, and no hazard ratio is ',
-'computed from them: they only annotate a gene you have already asked about. Each is ',
-'listed here because each asks to be cited in its own right.</p>',
-'<ul class="guide-list">',
-'<li><b>', .g_esc(DEPMAP_RELEASE), '</b>: the source of the <i>common essential</i> ',
-'note that can appear beside a gene, which means knocking that gene out stops growth in ',
-'nearly every cancer cell line screened. It is a property of cell lines in a dish, not of ',
-'the patients above. Released under ', .g_esc(DEPMAP_LICENCE), ', which asks that you credit ',
-'it wherever the note carries into your own work. Cite: ', .g_esc(DEPMAP_CITATION), '</li>',
-'<li><b>TCGA RPPA, Broad GDAC Firehose run stddata__2016_01_28</b>: the protein and ',
-'phospho-protein measurements behind the Protein (RPPA) tab. The patients are the TCGA ',
-'cohorts credited above; this is the analysis-ready release those measurements were taken ',
-'from, and it asks to be cited alongside them. Cite: Broad Institute TCGA Genome Data ',
-'Analysis Center (2016). Analysis-ready standardized TCGA data from Broad GDAC Firehose ',
-'stddata__2016_01_28. Broad Institute of MIT and Harvard. doi:10.7908/C11G0KM9</li>',
-'</ul>',
+.fold('Other data',
+  '<p>These are not survival cohorts of the app. Please cite them if you use what they show.</p>',
+  '<ul class="guide-list">',
+  '<li><b>', .g_esc(DEPMAP_RELEASE), '</b>: the source of the <i>common essential</i> note beside a ',
+  'gene. Released under ', .g_esc(DEPMAP_LICENCE), '. Cite: ', .g_esc(DEPMAP_CITATION), '</li>',
+  '<li><b>TCGA RPPA, Broad GDAC Firehose run stddata__2016_01_28</b>: the protein measurements of ',
+  'the Protein (RPPA) tab. Cite: Broad Institute TCGA Genome Data ',
+  'Analysis Center (2016). Analysis-ready standardized TCGA data from Broad GDAC Firehose ',
+  'stddata__2016_01_28. Broad Institute of MIT and Harvard. doi:10.7908/C11G0KM9</li>',
+  '<li><b>CPTAC breast cancer proteomics</b>: the source of the two CPTAC notes beside a gene. ',
+  'Cite: Krug K <i>et al.</i> (2020). Proteogenomic landscape of breast cancer tumorigenesis and ',
+  'targeted therapy. Cell 183(5), 1436-1456. doi:10.1016/j.cell.2020.10.036, and Li Y <i>et al.</i> ',
+  '(2023). Proteogenomic data and resources for pan-cancer analysis. Cancer Cell 41(8), 1397-1406. ',
+  'doi:10.1016/j.ccell.2023.06.009</li>',
+  '<li><b>Human Transcription Factors</b>: the list of transcription factors for which networks ',
+  'were built. Cite: Lambert <i>et al.</i>, Cell 2018.</li>',
+  '</ul>'),
 
 .about_software(),
-
-# "How it was built" stood here from step 110 until step 118, when it moved to the end of the
-# Guide. It had ended by pointing AT the Guide for the same material, which is the tell that it
-# was on the wrong page: a section whose closing move is to send the reader elsewhere for the
-# rest of itself belongs where the rest is. What it must not do is come back and sit in both
-# places -- tests/test_about_derived.R holds it to exactly one.
 
 '</div>')
 }

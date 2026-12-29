@@ -10,8 +10,8 @@
 # It is not a Docker script. It takes the tree it is pointed at and asks whether the app
 # could run there, so it is equally the check to run before uploading a data bundle. The
 # required set is DERIVED -- the R closure by parsing source() calls out of app.R, the
-# matrices and regulons out of config/cohorts.tsv -- because a hand-written list of 53
-# cohorts' files is exactly the artifact that goes stale when cohort 54 arrives.
+# matrices and regulons out of config/cohorts.tsv -- because a hand-written list of every
+# cohort's files is exactly the artifact that goes stale when a cohort arrives or leaves.
 #
 # EXIT 0 = this tree can serve. Anything else names what is missing and why it matters.
 

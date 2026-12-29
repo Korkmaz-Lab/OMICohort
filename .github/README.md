@@ -48,8 +48,8 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22344779.svg)](https://doi.org/10.5281/zenodo.22344779)
 
 **Does this score predict patient outcome?** OMICohort asks that question across
-**53 patient cohorts** in **7 cancer types**. The primary-endpoint scans pool
-**10,418 patients** and **4,215 recorded events** across **47** of those cohorts; the rest
+**50 patient cohorts** in **7 cancer types**. The primary-endpoint scans pool
+**10,118 patients** and **4,113 recorded events** across **44** of those cohorts; the rest
 record a different endpoint and are queried on their own.
 
 It is a survival analysis tool for cancer genomics, built in the
@@ -191,7 +191,7 @@ button reads `CITATION.cff`.
 A result that has to be reproducible later should name a pinned version rather than `latest`:
 
 ```bash
-docker run --rm -p 7654:7654 ghcr.io/korkmaz-lab/omicohort:0.1.11
+docker run --rm -p 7654:7654 ghcr.io/korkmaz-lab/omicohort:0.2.0
 ```
 
 ## Licence

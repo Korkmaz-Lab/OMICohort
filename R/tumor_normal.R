@@ -202,17 +202,16 @@ tn_absent_lead <- function(tn) {
 
 # The sentence that keeps this panel from being read as an outcome result. Stated as a
 # constant, not typed into app.R, so a test can assert the app still shows it.
-TN_CAPTION <- paste("Tumour vs the same patient's own normal tissue. Context for the gene,",
-                    "not a survival result. One unit is one SD of this cohort's tumours, the",
-                    "same unit as the HR on the left.")
+TN_CAPTION <- paste("Tumour compared with normal tissue of the same patient. This is background on the",
+                    "gene, not a survival result. One unit is one SD of the cohort's tumours.")
 
 # Why each cohort that CANNOT be drawn is missing, ONE sentence per reason rather than per
 # cohort: on breast, three separate lines saying the same thing about SCANB and METABRIC is
 # noise that gets skipped, and the fact that must land -- that the two largest breast
 # cohorts are silent here, rather than agreeing -- is the one most likely to be lost in it.
 # Cohorts that can be drawn contribute nothing.
-# Naming the cohorts is the informative form, but ovarian selects thirteen and a
-# twelve-name list is a wall the reader skips. Past TN_NAME_MAX the count says it better.
+# Naming the cohorts is the informative form, but ovarian selects eleven and a
+# ten-name list is a wall the reader skips. Past TN_NAME_MAX the count says it better.
 TN_NAME_MAX <- 4L
 .tn_join <- function(x) {
   if (length(x) == 1L) return(x)
@@ -234,14 +233,14 @@ tn_notes <- function(tn) {
   }
   out <- c(
     say("no_normals",
-        "%s carries no normal-adjacent samples.",
-        "%s carry no normal-adjacent samples."),
+        "%s has no normal tissue samples.",
+        "%s have no normal tissue samples."),
     say("no_pairs",
-        "%s has normal-adjacent samples but none from a patient who also has a tumour, so no paired comparison is possible.",
-        "%s have normal-adjacent samples but none from a patient who also has a tumour, so no paired comparison is possible."),
+        "%s has normal tissue samples but none from a patient who also has a tumour, so no paired comparison is possible.",
+        "%s have normal tissue samples but none from a patient who also has a tumour, so no paired comparison is possible."),
     say("unlabelled",
-        "%s does not label tumour vs normal (sample ids are not TCGA barcodes), so it cannot be compared here.",
-        "%s do not label tumour vs normal (sample ids are not TCGA barcodes), so they cannot be compared here."),
+        "%s does not label tumour and normal samples, so it cannot be compared here.",
+        "%s do not label tumour and normal samples, so they cannot be compared here."),
     # Named WITH the feature and the kind of data since step 244: "does not carry this
     # feature" named neither, and was the only explanation a reader got for a missing panel.
     # The clause is .absent_phrase(), shared with the KM tab's note.
@@ -269,7 +268,6 @@ tn_fc_note <- function(tn) {
   amb <- vapply(tn$per_cohort[est],
                 function(x) identical(x$fc_status, "ambiguous"), logical(1))
   if (!any(amb)) return(NULL)
-  sprintf(paste("No fold change for %s: more than one Ensembl gene carries this symbol, and",
-                "staging drops those rather than attributing one gene's ratio to another's",
-                "name. The per-SD difference above is unaffected."), tn$feature)
+  sprintf(paste("No fold change for %s, because more than one gene in the TCGA data has this",
+                "symbol. The difference in SD is not affected."), tn$feature)
 }

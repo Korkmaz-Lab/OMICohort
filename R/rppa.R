@@ -28,7 +28,7 @@
 # cohorts_for(cancer_type, endpoint) is called in a dozen places with no role filter and
 # every one of them means "the expression cohorts for this tissue". A registered RPPA
 # cohort would appear as an extra forest row drawn from patients ALREADY on the plot --
-# and for ovarian it would enter a k = 13 pooled diamond and double-count TCGA_OV. So
+# and for ovarian it would enter a k = 11 pooled diamond and double-count TCGA_OV. So
 # RPPA carries its own clinical frame (data/processed/rppa_clinical.tsv, built by
 # scripts/build_rppa.py from the curated Liu CDR) and hands it to get_survival() through
 # its `clinical` argument. Nothing about the expression cohorts changes.
@@ -284,7 +284,7 @@ RPPA_PANEL_CAPTION <- paste(
 # Two things it still is not:
 #
 #   * a patient result. Cell lines in a dish. Unchanged from the expression tab, and
-#     DEPMAP_BADGE_INFO already says so.
+#     the line itself names cell lines.
 #   * a statement about the PHOSPHO rows. "You need this protein to grow" is not "you need
 #     it phosphorylated" -- a knockout is not a kinase-dead knock-in. This is why the badge
 #     is drawn once for the panel, keyed on the gene, and never per row: a line sitting
@@ -295,8 +295,8 @@ RPPA_PANEL_CAPTION <- paste(
 # the 3.0% seen across the TF vocabulary because an RPPA panel is deliberately built from
 # core signalling proteins -- still rare enough that the flag carries information.
 RPPA_DEPMAP_INFO <- paste(
-  "Knockout removes the protein this tab measures, so the flag is about the gene, not one",
-  "antibody. It says nothing about whether the phosphorylated form matters.")
+  "DepMap tests the loss of the whole gene, so this applies to every antibody against it.",
+  "It cannot tell whether a phosphorylated form matters.")
 
 # Every gene this tab can offer, across all five cohorts. The guard below needs a
 # vocabulary and rppa_genes() is per-cohort; deriving the union here keeps the one
@@ -401,18 +401,18 @@ rppa_overlap_note <- function(cancer_type, endpoint = "OS",
   pct <- sprintf("%.1f%%", 100 * ov$frac)
   if (isTRUE(ov$low))
     return(list(tone = "warn", info = RPPA_OVERLAP_INFO, text = sprintf(
-      paste("Only %d of the %d %s patients measured here (%s) are also in that cohort's",
-            "expression matrix, so this result and an expression result for the same gene",
-            "are largely about DIFFERENT patients."),
+      paste("Only %d of the %d %s patients measured here (%s) also have expression data,",
+            "so this result and the expression result for the same gene are partly about",
+            "different patients."),
       ov$n_shared, ov$n_rppa, ov$cohort, pct)))
   list(tone = "muted", info = RPPA_OVERLAP_INFO, text = sprintf(
-    "%d of the %d %s patients measured here (%s) are also in that cohort's expression matrix.",
+    "%d of the %d %s patients measured here (%s) also have expression data.",
     ov$n_shared, ov$n_rppa, ov$cohort, pct))
 }
 
 RPPA_OVERLAP_INFO <- paste(
-  "RPPA and expression are staged independently, so neither layer contains the other.",
-  "Overlap is derived from the sample ids in the two matrices, not assumed.")
+  "Protein and expression were not always measured in the same patients.",
+  "When few patients have both, compare the two results with care.")
 
 RPPA_PANEL_INFO <- paste(
   "RPPA measures protein with one antibody per row; phospho rows report a modified form.",

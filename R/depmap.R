@@ -183,14 +183,11 @@ depmap_state <- function(feature, kind, lists) {
   "unscreened"
 }
 
-# What a reader has to know before using the flag: it is about cell lines in a dish, and
-# the caution it raises is about selectivity, not about whether the hazard ratio is real.
-# The length cap (2 sentences / 220 chars) is enforced by info_note_html().
-DEPMAP_BADGE_INFO <- paste(
-  "Common essential means knocking the gene out stops growth in nearly every cancer cell",
-  "line, so it is a poor selective target. It is a cell-line property, not a patient result.")
+# No hover on this line (the author, step 377): it already says that the knockout stops growth in
+# nearly all cell lines, and the Guide says what "common essential" means for a drug target. The
+# Protein (RPPA) tab keeps its own hover (RPPA_DEPMAP_INFO), which says something the line does not.
 
-# list(text, tone, info) for the badge, or NULL when there is nothing worth saying.
+# list(text, tone, state) for the badge, or NULL when there is nothing worth saying.
 # tone is one of the note-* families app.R already styles: "warn" for the flag itself,
 # "muted" for the two states that merely report coverage.
 depmap_note <- function(feature, kind, lists) {
@@ -206,5 +203,5 @@ depmap_note <- function(feature, kind, lists) {
     screened   = sprintf("%s: screened, not a common-essential gene.", rel),
     unscreened = sprintf("%s: this gene was not screened in this release.", rel))
   list(text = txt, tone = if (st == "essential") "warn" else "muted",
-       info = DEPMAP_BADGE_INFO, state = st)
+       state = st)
 }

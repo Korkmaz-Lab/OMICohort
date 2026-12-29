@@ -12,8 +12,6 @@ GSE32062	ovarian	microarray	validation	none	OS
 GSE26193	ovarian	microarray	validation	none	OS	
 GSE18520	ovarian	microarray	validation	none	OS	
 GSE49997	ovarian	microarray	validation	none	OS	
-PMID17290060	ovarian	microarray	validation	none	OS	
-GSE17260	ovarian	microarray	validation	none	OS	
 GSE30161	ovarian	microarray	validation	none	OS	
 TCGA_LUAD	luad	rnaseq	discovery,network	none	OS,DFS,DSS	tcga_luad
 TCGA_LUSC	lusc	rnaseq	discovery,network	none	OS,DFS,DSS	tcga_lusc
@@ -33,7 +31,6 @@ GSE8894_LUSC	lusc	microarray	validation	none	DFS
 TCGA_COAD	coad	rnaseq	discovery,network	none	OS,DFS,DSS	tcga_coad
 GSE39582	coad	microarray	validation	none	OS,DFS	
 GSE14333	coad	microarray	validation	none	DFS	
-GSE37892	coad	microarray	validation	none	DFS	
 GSE17538	coad	microarray	validation	none	OS	
 TCGA_GBM	gbm	rnaseq	discovery,network	none	OS,DFS,DSS	tcga_gbm
 GSE13041_GPL96_GBM	gbm	microarray	validation	none	OS	

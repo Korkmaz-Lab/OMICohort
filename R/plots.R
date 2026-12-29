@@ -571,7 +571,9 @@ pooled_reading <- function(res) {
   pct <- round(100 * abs(HR - 1))
   subj <- attr(res, "reading_subject")
   if (is.null(subj)) subj <- attr(res, "feature") %||% "score"
-  sprintf("Higher %s is associated with a %s %s %s per SD.", subj,
+  # "an" where the number is said with a vowel: 8, 11, 18, 80 to 89, 800 to 899
+  art <- if (grepl("^(8|11|18|8[0-9]|8[0-9][0-9])$", as.character(pct))) "an" else "a"
+  sprintf("Higher %s is associated with %s %s %s %s per SD.", subj, art,
           if (pct < 1) "less than 1%" else sprintf("%d%%", pct),
           if (HR > 1) "higher" else "lower", rate)
 }
@@ -1512,8 +1514,8 @@ tau_choices <- function(cancer_type, endpoint = NULL) {
 # read as "the TF's expression", which is the confusion the whole panel exists to remove.
 # It also names no method, and SCENIC, DoRothEA, ChEA3 and footprinting all produce
 # something called TF activity without agreeing with each other. Both halves, then: the
-# reading and the method, and it is a short form of the radio the user actually clicked
-# ("TF activity inferred from VIPER"), so the output echoes the input.
+# reading and the method. The radio the user clicks says "TF activity" and names VIPER in its hover
+# (step 380); a downloaded figure has no hover, so its title keeps both.
 #
 # "mRNA", not "expr": `expr` is this code's name for the kind, not a word for a reader.
 KIND_LABEL <- c(viper = "VIPER TF activity", expr = "mRNA",
@@ -1734,7 +1736,7 @@ survtable_display <- function(res) {
   attr(d, "sort_keys") <- setNames(knames, names(keyed))
   if (!is.null(res$max_followup))
     attr(d, "caption") <- sprintf(
-      "Follow-up truncated at %g months; patients still at risk are censored there. '!' = proportional hazards rejected (p < %g).",
+      "Follow-up is limited to %g months; later events are not counted. '!' = the HR changed during follow-up (PH p < %g).",
       res$max_followup, PH_ALPHA)
   d
 }
@@ -1894,7 +1896,7 @@ isTRUE_vec <- function(x) !is.na(x) & x
 # parameterised string would say neither well.
 
 MSG_SINGLE_COHORT <-
-  "Single cohort: this is one Cox fit, not a meta-analysis - no heterogeneity is estimable."
+  "Only one cohort has a result, so nothing is combined."
 
 # The tissue's cohorts that this result did NOT estimate, each with its own reason.
 # Returns a `warn`-named string, or character(0) when every cohort made it in -- so a
@@ -1952,18 +1954,15 @@ mq_panel_notes <- function(e) {
   # association is set apart. The screen and the CSV's panel_note say the same thing in the
   # same order. Nothing added below two cohorts.
   rd <- pooled_reading(r)
-  out <- c(if (!is.null(rd)) setNames(rd, reading_tone(r)), info = sprintf(
-    "Pooled over k=%d of %d %s cohorts in this panel. Nothing is pooled with any other panel.",
-    k, e$n_sel, e$endpoint))
+  out <- c(if (!is.null(rd)) setNames(rd, reading_tone(r)), if (k >= 2) c(info = sprintf(
+    "%d of %d %s cohorts are combined.", k, e$n_sel, e$endpoint)))
   # The horizon is read off the RESULT, never off the selector: what is stated is what was
   # fit. Both branches are explicit -- an undeclared horizon has to SAY "full follow-up",
   # because silence would read as a truncated fit.
   out <- c(out, info = if (is.null(r$max_followup))
-    sprintf("Full follow-up: no panel horizon is declared for %s %s.",
-            cancer_label_of(e$ct), e$endpoint)
+    "Full follow-up: all events are counted."
   else
-    sprintf("Horizon %g months (this panel's declared default for %s). Patients still at risk are censored there, not excluded.",
-            r$max_followup, e$endpoint))
+    sprintf("Follow-up is limited to %g months; later events are not counted.", r$max_followup))
   # k=1 draws a lone estimate with no diamond, so the forest carries no pooling caveat of
   # its own. (k=2..4 does: forest_plot writes the tau^2 line into the summary label, so
   # repeating it here would be a second copy that can drift.)
@@ -1971,7 +1970,7 @@ mq_panel_notes <- function(e) {
     out <- c(out, warn = MSG_SINGLE_COHORT)
   pep <- primary_endpoint_of(e$ct)
   if (!identical(pep, e$endpoint))
-    out <- c(out, warn = sprintf("%s's primary endpoint is %s; %s is a secondary analysis here.",
+    out <- c(out, warn = sprintf("The main endpoint for %s is %s, so %s is a secondary analysis here.",
                                  cancer_label_of(e$ct), pep, e$endpoint))
   out <- c(out, .missing_cohort_note(e))
   # The multiplicity anchor, when the caller resolved one (e$rank, a scan_rank_lookup
@@ -2210,9 +2209,8 @@ mgene_row_notes <- function(e, count_line = TRUE) {
   # Wording deliberately differs from the Multiple query tab's: "any other GENE" is the
   # misreading available here, and it is the one that matters, because ten genes in one
   # tissue look far more poolable than one gene in five tissues does.
-  out <- if (!count_line) character(0) else c(info = sprintf(
-    "Pooled over k=%d of %d %s cohorts. Nothing is pooled with any other gene.",
-    k, e$n_sel, e$endpoint))
+  out <- if (!count_line || k < 2) character(0) else c(info = sprintf(
+    "%d of %d %s cohorts are combined, for this gene only.", k, e$n_sel, e$endpoint))
   if (k < 2) out <- c(out, warn = MSG_SINGLE_COHORT)
   out <- c(out, .missing_cohort_note(e))
   out <- c(out, .rank_note(e, suppress = MGENE_RANK_HEADER_STATUSES))
@@ -2259,7 +2257,7 @@ mgene_header_notes <- function(entries, resolved = NULL) {
 
   e1 <- entries[[1]]; ct <- e1$ct; ep <- e1$endpoint
   out <- c(info = sprintf(
-    "%d gene%s, %s %s. Each gene is meta-analysed independently over this tissue's cohorts; nothing is pooled across genes.",
+    "%d gene%s, %s %s. Each gene is analysed on its own.",
     length(entries), if (length(entries) == 1) "" else "s", cancer_label_of(ct), ep))
 
   # The horizon is read off a RESULT wherever there is one: what is stated is what was fit,
@@ -2268,14 +2266,13 @@ mgene_header_notes <- function(entries, resolved = NULL) {
   fit <- Filter(function(e) !is.null(e$res), entries)
   mfu <- if (length(fit)) fit[[1]]$res$max_followup else e1$tau
   out <- c(out, info = if (is.null(mfu))
-    sprintf("Full follow-up: no horizon is declared for %s %s.", cancer_label_of(ct), ep)
+    "Full follow-up: all events are counted."
   else
-    sprintf("Horizon %g months (the declared default for %s %s). Patients still at risk are censored there, not excluded.",
-            mfu, cancer_label_of(ct), ep))
+    sprintf("Follow-up is limited to %g months; later events are not counted.", mfu))
 
   pep <- primary_endpoint_of(ct)
   if (!identical(pep, ep))
-    out <- c(out, warn = sprintf("%s's primary endpoint is %s; %s is a secondary analysis here.",
+    out <- c(out, warn = sprintf("The main endpoint for %s is %s, so %s is a secondary analysis here.",
                                  cancer_label_of(ct), pep, ep))
 
   # The query-level multiplicity verdict, once. Read off the first entry carrying one: by
@@ -2305,13 +2302,13 @@ mgene_resolved_notes <- function(resolved) {
   out <- character(0)
   if (length(resolved$unknown))
     out <- c(out, warn = sprintf(
-      "Not recognized in this tissue's feature list, NOT analysed: %s.",
+      "Not found in this cancer type, so not analysed: %s.",
       paste(resolved$unknown, collapse = ", ")))
   # The cap is read back off the resolver's own output rather than from MGENE_MAX, so a
   # caller that passed a different max_n cannot be told the wrong limit.
   if (length(resolved$over_cap))
     out <- c(out, warn = sprintf(
-      "Over the %d-gene limit, NOT analysed: %s.",
+      "Over the limit of %d genes, so not analysed: %s.",
       length(resolved$ok), paste(resolved$over_cap, collapse = ", ")))
   out
 }
@@ -2616,8 +2613,8 @@ info_note_html <- function(text, info) {
 # misleading if the reader has not met VIPER -- it is read as "the TF's expression", and
 # then the VIPER and mRNA tabs look like they disagree with each other.
 KIND_INFO <- c(viper = paste(
-  "VIPER scores a TF from the behaviour of its target genes, not from its own mRNA.",
-  "So it can move opposite to the gene's own expression, and a TF with flat mRNA can still score high."))
+  "Estimated with VIPER from the expression of the TF's target genes, not from its own mRNA.",
+  "The two can point in opposite directions."))
 
 # Radio labels as HTML, one per kind, with the marker attached to the kinds that have an
 # explanation. Returns a character vector; app.R wraps each in HTML(). EVERY label is
@@ -2663,56 +2660,43 @@ FIGURE_HELP_MAX_POINTS <- 6L
 
 FIGURE_HELP <- list(
   forest = c(
-    paste("Each row is one cohort: the square is its hazard ratio per SD, larger for a cohort",
-          "with more weight, and the line is its 95% confidence interval."),
+    paste("Each row is one cohort. The square is its hazard ratio (HR) per SD of the score, and the",
+          "line is its 95% confidence interval."),
     paste("Right of the line at 1, a higher score goes with a worse outcome; left of it, with a",
-          "better one. A cohort whose interval crosses 1 cannot tell on its own, which is not the",
-          "same as a small effect."),
-    paste("The diamond is all cohorts pooled, and the p under its hazard ratio tests it against 1.",
-          "It is significant when it does not touch 1, which is the same as that p being below 0.05."),
+          "better one. An interval that crosses 1 is not conclusive on its own."),
+    paste("The diamond is the combined result, and the p under its hazard ratio tests it against 1.",
+          "Look first at whether the cohorts point the same way."),
     paste("I\u00b2 is how much the cohorts disagree beyond chance; when it is high, the diamond may",
-          "describe no single cohort well. \u201c\u03c4\u00b2 not identified\u201d means too few",
-          "cohorts were pooled to measure that."),
-    paste("For a TF, the line under the plot ranks it among every TF scanned in this tissue. Its",
-          "q value, not this p, allows for all of those tests.")),
+          "not describe any single cohort well. \u201c\u03c4\u00b2 not identified\u201d means too few",
+          "cohorts to measure this."),
+    paste("For a TF, the line under the plot gives its rank among all TFs tested, with a q value",
+          "that allows for all those tests.")),
   km = c(
-    paste("This cohort's patients are split at the median score into a higher and a lower half,",
-          "the two curves named in the legend."),
-    paste("A curve is the share of its half who have not yet had the event, over months of",
-          "follow-up. The half whose curve drops faster has the worse outcome."),
-    paste("The numbers under the plot are the patients still followed at each time. Where they",
-          "are few, the curve is least reliable."),
-    paste("The corner prints two p values. The log-rank p tests whether the two curves differ;",
-          "below 0.05, they differ by more than chance would explain."),
-    paste("The corner's HR/SD and its p are the main result: the Cox model on every patient's",
-          "actual score, without the split. If the two p values disagree, go by HR/SD."),
-    paste("A corner line marked \u201c!\u201d means the risk ratio between high and low scores",
-          "changed during follow-up, so HR/SD is its average over time. Crossing curves often show it.")),
+    "The cohort's patients are split at the median score into a higher and a lower half.",
+    paste("Each curve is the share of its half still free of the event. The half whose curve drops",
+          "faster has the worse outcome."),
+    paste("The numbers under the plot are the patients still followed. Where they are few, the",
+          "curve is less reliable."),
+    paste("The log-rank p compares the two curves. HR/SD and its p use every patient's actual",
+          "score, so if the two disagree, go by HR/SD."),
+    paste("A \u201c!\u201d means that the HR changed during follow-up, so HR/SD is an average over",
+          "time.")),
   hr = c(
     paste("HR is per one SD of the score: 1.20 means a 20% higher risk of the event at any given",
-          "time for each SD higher. Above 1 is a worse outcome, below 1 a better one."),
-    paste("p tests whether the HR differs from 1, which means no association; below 0.05 is the",
-          "usual threshold. If the 95% CI includes 1, the data cannot rule out no association."),
-    paste("A \u201c!\u201d in the PH column means the risk ratio changed during follow-up, so the",
-          "HR is an average over time rather than one constant value.")),
-  # The regulon drawer (step 327, approved by the author as proposed). Mode and Weight as
-  # viper 1.44.0's aracne2regulon() makes them, measured on the eight files at step 327 and
-  # held by tests/test_regulon_drawer.R section k; "10" is regulon_of()'s top, held there too.
+          "time. Above 1 goes with a worse outcome, below 1 with a better one."),
+    paste("An HR of 1 means no association, and p tests against that. When the 95% CI includes 1,",
+          "there may be no association."),
+    paste("A \u201c!\u201d in the PH column means that the HR changed during follow-up, so it is an",
+          "average over time.")),
+  # The regulon section (step 379). What the bar measures, |Mode| x Weight, is the CSV's `score`;
+  # the Guide's fold explains the CSV's columns, held by tests/test_regulon_drawer.R section k.
   regulon = c(
-    paste("ARACNe infers a TF's targets from how their expression varies together across this",
-          "tissue's tumours."),
-    paste("Mode is the direction, from -1 to 1: a signed confidence in the rank correlation of TF",
-          "and target. Near 1 they rise together (activated), near -1 one falls as the other rises",
-          "(repressed), near 0 the direction is unclear."),
-    paste("Weight is the mutual information ARACNe measured between them: how much one's level",
-          "tells about the other's, whatever the direction. Higher is a stronger link; it is not a",
-          "0 to 1 score."),
-    paste("Strongest means the largest |Mode| \u00d7 Weight. The 10 strongest in each direction are",
-          "shown, and Download all targets (CSV) holds every target with both numbers and that score."),
-    paste("The regulators table shows the same two numbers from the other side: each row is a TF",
-          "whose own regulon includes this one."),
-    paste("VIPER scores the TF from all its targets, weighted by both numbers; the tables show only",
-          "the ones that count most."))
+    paste("The targets are inferred from how their expression varies together with the TF's across",
+          "this tissue's tumours. They are not evidence of binding."),
+    "Activated targets rise together with the TF; repressed targets fall when it rises.",
+    "The last column is the other direction: the TFs that have this one among their own targets.",
+    paste("The bar is the strength of the link, compared with the strongest one shown. The CSV file",
+          "has every target and the numbers behind the bars."))
 )
 
 # One point, held to the hover's cap. The same two limits and the same counter as
@@ -2729,21 +2713,33 @@ FIGURE_HELP <- list(
   sprintf("<li>%s</li>", .html_escape(x))
 }
 
-# The box. `which` is checked against the declared set rather than defaulted, so a typo is a
-# stop() at render time and not a figure that silently loses its help.
-figure_help_html <- function(which, helps = FIGURE_HELP, label = FIGURE_HELP_LABEL) {
+# A figure's heading with its help behind a "?" (step 379, the author: a "How to read this" line
+# under every figure crowded the page). Clicking the heading or the "?" opens the points below it.
+# `which` is checked against the declared set rather than defaulted, so a typo is a stop() at
+# render time and not a figure that silently loses its help.
+figure_help_html <- function(which, head, helps = FIGURE_HELP, label = FIGURE_HELP_LABEL) {
   if (length(which) != 1L || !(which %in% names(helps)))
     stop("figure_help_html(): unknown figure '", paste(which, collapse = ", "),
          "'. Declared: ", paste(names(helps), collapse = ", "))
+  if (length(head) != 1L || is.na(head) || !nzchar(trimws(head)))
+    stop("figure_help_html(): '", which, "' needs one heading to sit beside")
   pts <- helps[[which]]
   if (!length(pts) || length(pts) > FIGURE_HELP_MAX_POINTS)
     stop(sprintf("FIGURE_HELP$%s has %d points (1 to %d allowed)", which, length(pts),
                  FIGURE_HELP_MAX_POINTS))
-  sprintf('<details class="fig-help"><summary>%s</summary><ul>%s</ul></details>',
-          .html_escape(label),
+  sprintf(paste0('<details class="help-head"><summary><h4 class="sq-section-head">%s</h4>',
+                 '<span class="help-q" role="img" title="%s" aria-label="%s">?</span></summary>',
+                 '<ul>%s</ul></details>'),
+          .html_escape(head), .html_escape(label), .html_escape(label),
           paste(vapply(pts, function(x) .figure_help_point(which, x), character(1)),
                 collapse = ""))
 }
+
+# The Multiple query tab folds the regulon section away, so its heading is the fold and has no
+# "?"; the two points a reader needs to read the bars go behind the note's info marker there.
+REGULON_INFO <- paste(
+  "Activated targets rise together with the TF; repressed targets fall when it rises.",
+  "The bar is the strength of the link, compared with the strongest one shown.")
 
 # ---- the IDH stratum: what strata(idh) does and does not fix (2026-08-28, step 98) ----
 # Stratifying a glioma pool on IDH gives the wildtype patients their own baseline hazard.
@@ -2761,8 +2757,8 @@ figure_help_html <- function(which, helps = FIGURE_HELP, label = FIGURE_HELP_LAB
 # survival table can supply. Full derivation: SUMMARY.md / README.md, both pinned by
 # tests/test_lgg_idh_caveat.R.
 IDH_STRATUM_INFO <- paste(
-  "WHO 2021 calls an IDH-wildtype diffuse glioma with TERT mutation or +7/-10 a glioblastoma.",
-  "strata(idh) gives that group its own baseline hazard; it does not make it one disease.")
+  "IDH-wildtype tumours have a worse prognosis, and WHO 2021 classes those with certain molecular changes as",
+  "glioblastoma. Stratifying gives them their own baseline risk; they stay in the analysis.")
 
 # Pure: counts a frame, never reads one. `clin` is a get_clinical() result (its `time` and
 # `event` already resolved to the endpoint); `tau` is the horizon, or NULL for full
@@ -2811,19 +2807,19 @@ idh_stratum_note <- function(ct, ep = NULL) {
   k <- idh_pool_composition(get_clinical(cohorts = co, endpoint = epr),
                             horizon_for(ct, epr))
   if (!k$n_wt || !k$events) return(NULL)
-  sprintf("IDH-wildtype is %s of the %s patients here (%.0f%%) but %s of the %s events (%.0f%%).",
-          format(k$n_wt, big.mark = ","), format(k$n, big.mark = ","),
+  sprintf("IDH-wildtype tumours are %.0f%% of the patients here (%s of %s) but %.0f%% of the events (%s of %s).",
           100 * k$n_wt / k$n,
-          format(k$ev_wt, big.mark = ","), format(k$events, big.mark = ","),
-          100 * k$ev_wt / k$events)
+          format(k$n_wt, big.mark = ","), format(k$n, big.mark = ","),
+          100 * k$ev_wt / k$events,
+          format(k$ev_wt, big.mark = ","), format(k$events, big.mark = ","))
 }
 
 # The breast-only Step F badge. What moves into the hover is the METHOD; what stays on
 # screen is the VERDICT (IS / NOT) and both hazard ratios, because a verdict behind a hover
 # is a verdict most readers never see.
 CNA_MEDIATION_INFO <- paste(
-  "Compares the hazard ratio before and after adjusting for the gene's own copy number,",
-  "to test whether the signal is just amplification. Breast only.")
+  "Tests whether gains or losses of the gene itself explain the result. The models are fitted",
+  "without PAM50 stratification, so these HRs can differ from the forest.")
 
 # The mediation RULE moved here from app.R unchanged, and it is the reason this is a
 # function rather than a sprintf at the call site: it is a threshold rule producing a
@@ -2849,21 +2845,77 @@ mediation_is_explained <- function(r) {
     !is.na(r$p_unadj) && r$p_unadj < MEDIATION_ALPHA
 }
 
-cna_mediation_note <- function(r) {
-  need <- c("HR_unadj", "HR_adj", "p_cna_only", "HR_cna_only", "endpoint", "max_fu")
+# THE THIRD STATE (step 349). The rule needs a pooled p < MEDIATION_ALPHA before adjusting.
+# Under the modified HKSJ, two cohorts leave one degree of freedom (critical value 12.71), and
+# no breast TF gets there: the best p any TF could reach, with the cohorts in perfect
+# agreement, is 0.0507 on OS. "NOT explained" was therefore printed for all 1484 TFs by a test
+# that could not say anything else. Such a row is "not_judged". That is not the same as "no
+# association": 184 TFs have p < 0.05 in both cohorts on OS.
+mediation_state <- function(r) {
+  if (mediation_is_explained(r)) return("explained")
+  if (anyNA(c(r$p_unadj, r$p_adj, r$attenuation_pct)) || r$p_unadj >= MEDIATION_ALPHA)
+    return("not_judged")
+  "not_explained"
+}
+
+# Grey for "not_judged": green reads as a passed check.
+MEDIATION_CLASS <- c(explained = "note-warn", not_explained = "note-good",
+                     not_judged = "note-muted")
+
+# Why a pool of three or more cohorts was not judged; two or fewer say so by their count.
+.mediation_unjudged <- function(r) {
+  if (anyNA(c(r$p_unadj, r$p_adj, r$attenuation_pct)))
+    return("the pooled models could not be estimated, so it cannot be judged whether it explains the signal")
+  sprintf("the pooled association before adjusting is not significant (p = %.2g), so it cannot be judged whether it explains the signal",
+          r$p_unadj)
+}
+
+cna_mediation_note <- function(r, by_cohort = NULL) {
+  need <- c("HR_unadj", "HR_adj", "p_cna_only", "HR_cna_only", "endpoint", "max_fu", "n_cohorts")
   miss <- setdiff(need, names(r))
   if (length(miss))
     stop("cna_mediation_note(): row is missing ", paste(miss, collapse = ", "),
          " -- it did not come from a cna_mediation_summary_<endpoint>.csv")
-  mediated <- mediation_is_explained(r)
+  if (!is.null(by_cohort) && nrow(by_cohort) != r$n_cohorts)
+    stop("cna_mediation_note(): ", nrow(by_cohort), " per-cohort rows, but n_cohorts is ",
+         r$n_cohorts, " in the summary row")
+  state <- mediation_state(r)
   # The endpoint and horizon the test was run at are named on the line (0.1.8, G21): the
-  # same TF can be tested on OS and on DFS, and the verdict describes one of them.
-  txt <- sprintf("Copy number (%s, %g months): signal %s explained by own-locus CNA (HR %.2f -> %.2f after adjusting).",
-                 r$endpoint, r$max_fu, if (mediated) "IS" else "NOT", r$HR_unadj, r$HR_adj)
+  # same TF can be tested on OS and on DFS, and the line describes one of them.
+  head <- sprintf("Copy number (%s, %g months):", r$endpoint, r$max_fu)
+  txt <- if (state == "not_judged") {
+    hrs <- sprintf("%.2f and %.2f", r$HR_unadj, r$HR_adj)
+    if (r$n_cohorts > 1) hrs <- paste("pooled", hrs)
+    if (r$n_cohorts > 1 && !is.null(by_cohort))
+      hrs <- paste(c(hrs, sprintf("%s %.2f and %.2f", by_cohort$cohort,
+                                  exp(by_cohort$logHR_unadj), exp(by_cohort$logHR_adj))),
+                   collapse = ", ")
+    why <- if (r$n_cohorts == 1)
+      sprintf("tested in %s only, too few cohorts to judge whether it explains the signal",
+              if (is.null(by_cohort)) "one cohort" else by_cohort$cohort)
+    else if (r$n_cohorts == 2) "two cohorts are too few to judge whether it explains the signal"
+    else .mediation_unjudged(r)
+    sprintf("%s %s. HR before and after adjusting: %s.", head, why, hrs)
+  } else
+    sprintf("%s signal %s explained by own-locus CNA (HR %.2f -> %.2f after adjusting).",
+            head, if (state == "explained") "IS" else "NOT", r$HR_unadj, r$HR_adj)
   if (!is.na(r$p_cna_only) && r$p_cna_only < 0.05)
-    txt <- paste(txt, sprintf("CNA alone also predicts %s (HR %.2f, p %.2g).",
+    txt <- paste(txt, sprintf("Copy number alone is also associated with %s (HR %.2f, p %.2g).",
                               r$endpoint, r$HR_cna_only, r$p_cna_only))
-  list(text = txt, mediated = mediated, info = CNA_MEDIATION_INFO)
+  list(text = txt, mediated = state == "explained", state = state, info = CNA_MEDIATION_INFO)
+}
+
+# Hidden with its badge (SHOW_IMMUNE_MEDIATION in app.R). Its summary file predates the
+# modified HKSJ, so R/step_d_immune_mediation.R must be re-run before the badge returns.
+immune_mediation_note <- function(r) {
+  state <- mediation_state(r)
+  txt <- if (state == "not_judged")
+    sprintf("Immune mediation test (%s infiltration): %s. HR before and after adjusting: %.2f and %.2f.",
+            r$immune_feature, .mediation_unjudged(r), r$HR_unadj, r$HR_adj)
+  else
+    sprintf("Immune mediation test: signal %s explained by %s infiltration (HR %.2f -> %.2f after adjusting, p=%.2g).",
+            if (state == "explained") "IS" else "NOT", r$immune_feature, r$HR_unadj, r$HR_adj, r$p_adj)
+  list(text = txt, state = state)
 }
 
 # THIS IS NOT OPTIONAL DEFENCE. The vocabulary these symbols come from is not a list of tidy
@@ -2986,12 +3038,12 @@ mgene_drawer_html <- function(e) {
 .mgene_depmap_html <- function(e) {
   d <- e$depmap
   if (is.null(d)) return("")
-  need <- c("text", "tone", "info")
+  need <- c("text", "tone")
   miss <- setdiff(need, names(d))
   if (length(miss))
     stop(".mgene_depmap_html(): e$depmap is missing ", paste(miss, collapse = ", "),
          " -- it did not come from depmap_note()")
-  sprintf('<p class="note note-%s">%s</p>', d$tone, info_note_html(d$text, d$info))
+  sprintf('<p class="note note-%s">%s</p>', d$tone, .html_escape(d$text))
 }
 
 # Column position of one of this table's structural columns, 0-BASED for JavaScript.
